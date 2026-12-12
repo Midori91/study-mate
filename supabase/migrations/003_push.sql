@@ -74,7 +74,8 @@ begin
         headers := jsonb_build_object(
           'Content-Type', 'application/json',
           'x-cron-secret', (select value from public.app_config where key = 'cron_secret')),
-        body := '{"type":"cron"}'::jsonb
+        body := '{"type":"cron"}'::jsonb,
+        timeout_milliseconds := 30000   -- 函式冷啟動要約 6 秒，預設 5 秒會逾時
       )
     $job$);
   else
