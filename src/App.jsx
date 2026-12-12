@@ -1,0 +1,65 @@
+import { useEffect, useState } from 'react'
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { configured, supabase } from './lib/supabase'
+import { AppProvider, useApp } from './lib/app'
+import Login from './pages/Login'
+import Home from './pages/Home'
+import CardEditor from './pages/CardEditor'
+import CardDetail from './pages/CardDetail'
+import Review from './pages/Review'
+import AI from './pages/AI'
+import Settings from './pages/Settings'
+import GoalEdit from './pages/GoalEdit'
+import BetEdit from './pages/BetEdit'
+import ProfileEdit from './pages/ProfileEdit'
+import Partner from './pages/Partner'
+
+export default function App() {
+  const [session, setSession] = useState(undefined)
+
+  useEffect(() => {
+    if (!configured) return
+    supabase.auth.getSession().then(({ data }) => setSession(data.session))
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    return () => sub.subscription.unsubscribe()
+  }, [])
+
+  if (!configured) {
+    return (
+      <div className="screen center pad">
+        <h1>還沒設定 Supabase</h1>
+        <p className="muted">請設定 VITE_SUPABASE_URL 和 VITE_SUPABASE_ANON_KEY，詳見 README。</p>
+      </div>
+    )
+  }
+  if (session === undefined) return <div className="screen center muted">載入中…</div>
+  if (!session) return <Login />
+
+  return (
+    <AppProvider session={session}>
+      <HashRouter>
+        <Gate>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/card/edit" element={<CardEditor />} />
+            <Route path="/card/:id" element={<CardDetail />} />
+            <Route path="/review" element={<Review />} />
+            <Route path="/ai" element={<AI />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/settings/goal/:id" element={<GoalEdit />} />
+            <Route path="/settings/bet" element={<BetEdit />} />
+            <Route path="/settings/profile" element={<ProfileEdit />} />
+            <Route path="/settings/partner" element={<Partner />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Gate>
+      </HashRouter>
+    </AppProvider>
+  )
+}
+
+function Gate({ children }) {
+  const { loading } = useApp()
+  if (loading) return <div className="screen center muted">載入中…</div>
+  return children
+}
