@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
-import { configured, supabase } from './lib/supabase'
+import { configured, isRecoveryLink, supabase } from './lib/supabase'
 import { AppProvider, useApp } from './lib/app'
 import Login from './pages/Login'
 import Home from './pages/Home'
@@ -15,14 +15,19 @@ import ProfileEdit from './pages/ProfileEdit'
 import Partner from './pages/Partner'
 import Notifications from './pages/Notifications'
 import { UpdateBanner } from './lib/update'
+import ChangePassword from './pages/ChangePassword'
 
 export default function App() {
   const [session, setSession] = useState(undefined)
+  const [recovery, setRecovery] = useState(isRecoveryLink)
 
   useEffect(() => {
     if (!configured) return
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === 'PASSWORD_RECOVERY') setRecovery(true)
+      setSession(s)
+    })
     return () => sub.subscription.unsubscribe()
   }, [])
 
@@ -42,6 +47,9 @@ export default function App() {
       <HashRouter>
         <UpdateBanner />
         <Gate>
+          {recovery ? (
+            <ChangePassword recovery onDone={() => { setRecovery(false); window.location.hash = '#/' }} />
+          ) : (
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/card/edit" element={<CardEditor />} />
@@ -54,8 +62,10 @@ export default function App() {
             <Route path="/settings/profile" element={<ProfileEdit />} />
             <Route path="/settings/partner" element={<Partner />} />
             <Route path="/settings/notifications" element={<Notifications />} />
+            <Route path="/settings/password" element={<ChangePassword />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          )}
         </Gate>
       </HashRouter>
     </AppProvider>

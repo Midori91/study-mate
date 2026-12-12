@@ -5,6 +5,9 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
 export const configured = Boolean(url && anonKey)
 
+// 從「忘記密碼」信件點進來時，網址會帶 type=recovery
+export const isRecoveryLink = /type=recovery/.test(window.location.hash)
+
 export const supabase = configured
   ? createClient(url, anonKey, { auth: { persistSession: true, autoRefreshToken: true } })
   : null

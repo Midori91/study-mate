@@ -72,6 +72,8 @@ export default function Settings() {
               <span className="muted small">{profile?.notify_daily === false ? '每晚提醒已關閉' : `每晚 ${String(profile?.remind_hour ?? 22).padStart(2, '0')}:00 提醒`}</span></Link>
             <Link to="/settings/partner" className="list-row"><span className="grow">讀書夥伴</span>
               <span className="muted small">{partner ? `${partner.display_name}・已連結` : '未配對'}</span></Link>
+            <Link to="/settings/password" className="list-row"><span className="grow">修改密碼</span>
+              <span className="muted small">›</span></Link>
             <button className="list-row text-left" onClick={() => supabase.auth.signOut()}><span className="grow danger">登出</span>
               <span className="muted small">{user.email}</span></button>
           </div>
