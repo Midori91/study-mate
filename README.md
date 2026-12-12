@@ -88,6 +88,15 @@ npx supabase functions deploy ask-claude
 ### 8. 即時更新
 SQL Editor 執行 `supabase/migrations/004_realtime.sql`。之後夥伴上傳小卡、留言、送心情、送出週結算時，畫面不用重新整理就會自動出現。
 
+### 9. 開發人員模式（選用）
+想測試功能又不想打擾夥伴時用。
+1. SQL Editor 執行 `supabase/migrations/005_dev_mode.sql`
+2. 部署 `supabase/functions/dev-mode/index.ts`，函式名稱 **`dev-mode`**（JWT 驗證保持開啟）
+3. **Edge Functions → Secrets** 新增 `DEV_PIN`，值是你自己定的 PIN
+4. 網站 **設定** → 連點最下面的版本號 5 次 → 輸入 PIN
+
+進入後會建立兩個只屬於你的測試帳號（測試的我＋測試夥伴），可以互相切換；按「結束」會刪除兩個測試帳號和所有測試資料（含照片），再切回你原本的帳號。PIN 一小時內錯 5 次會暫時鎖住。
+
 ## 三、放到 GitHub Pages
 
 1. 在 GitHub 建一個新的 repo（例如 `study-buddy`），把這個資料夾的所有檔案推上去：

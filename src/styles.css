@@ -312,3 +312,15 @@ h2.section-head { font-weight: 700; }
 
 /* 新版本提示 */
 .update-banner { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 12px; background: var(--ink); color: #fff; padding: 6px 6px 6px 16px; border-radius: 24px; font-size: 14px; box-shadow: 0 6px 18px rgba(30, 34, 48, .25); animation: fadeUp .3s ease both; white-space: nowrap; }
+
+/* 開發人員模式 */
+.dev-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 50; height: calc(40px + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) 8px 0 12px; display: flex; align-items: center; gap: 8px; background: repeating-linear-gradient(-45deg, #FFE7A3 0 12px, #FFDB7A 12px 24px); color: #5A3B00; font-size: 12px; border-bottom: 1px solid #E8B93A; }
+.dev-title { font-weight: 700; white-space: nowrap; }
+.dev-role { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dev-btn { border: 1px solid #C99A1E; background: #FFF8E1; color: #5A3B00; border-radius: 14px; padding: 4px 10px; font-size: 12px; font-weight: 700; min-height: 30px; white-space: nowrap; }
+.dev-btn.danger { background: #B42318; border-color: #B42318; color: #fff; }
+.dev-err { color: #B42318; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.dev-mode #root { height: calc(100% - 40px - env(safe-area-inset-top, 0px)); margin-top: calc(40px + env(safe-area-inset-top, 0px)); }
+html.dev-mode .update-banner { top: calc(env(safe-area-inset-top, 0px) + 50px); }
+.version-tap { display: block; margin: 0 auto; background: none; border: 0; padding: 10px; }
+@media (max-width: 380px) { .dev-role { display: none; } }

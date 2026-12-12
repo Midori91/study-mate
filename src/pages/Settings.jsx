@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useApp } from '../lib/app'
 import { DOW_SHORT } from '../lib/dates'
 import { Icon, TabBar } from '../components/ui'
 import { APP_VERSION } from '../lib/update'
+import { DevPinSheet, devMode } from '../lib/dev'
 
 export const PERIOD = { daily: '每日', weekly: '每週', monthly: '每月' }
 
@@ -20,6 +21,15 @@ export default function Settings() {
   const { user, profile, partner, pair } = useApp()
   const [goals, setGoals] = useState([])
   const [bet, setBet] = useState(null)
+  const [pinOpen, setPinOpen] = useState(false)
+  // 連點版本號 5 次打開開發人員模式
+  const taps = useRef([])
+  const tapVersion = () => {
+    if (devMode()) return
+    const now = Date.now()
+    taps.current = [...taps.current.filter((t) => now - t < 2000), now]
+    if (taps.current.length >= 5) { taps.current = []; setPinOpen(true) }
+  }
 
   useEffect(() => {
     supabase.from('goals').select('*').eq('user_id', user.id).eq('archived', false).order('created_at')
@@ -78,8 +88,11 @@ export default function Settings() {
               <span className="muted small">{user.email}</span></button>
           </div>
         </section>
-        <p className="muted tiny center">版本 {APP_VERSION}</p>
+        <button type="button" className="version-tap muted tiny" onClick={tapVersion}>
+          版本 {APP_VERSION}{devMode() ? '・🧪 開發人員模式' : ''}
+        </button>
       </main>
+      {pinOpen && <DevPinSheet onClose={() => setPinOpen(false)} />}
       <TabBar />
     </div>
   )
