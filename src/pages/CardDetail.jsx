@@ -4,8 +4,8 @@ import { supabase } from '../lib/supabase'
 import { useApp } from '../lib/app'
 import { short, timeOf } from '../lib/dates'
 import { Avatar, Icon, Photo, TopBar } from '../components/ui'
-
-const REACTIONS = [['cheer', '加油'], ['hug', '抱抱'], ['wow', '太強了'], ['together', '一起撐']]
+import { REACTIONS, tagLabel } from '../lib/moods'
+import { notifyPartner } from '../lib/push'
 
 export default function CardDetail() {
   const { id } = useParams()
@@ -38,14 +38,18 @@ export default function CardDetail() {
     const body = text.trim()
     if (!body) return
     setText('')
-    await supabase.from('comments').insert({ card_id: id, body })
+    const { error } = await supabase.from('comments').insert({ card_id: id, body })
+    if (!error) notifyPartner('comment', { card_id: id })
     load()
   }
 
   async function react(kind) {
     const mine = reactions.find((r) => r.kind === kind && r.user_id === user.id)
     if (mine) await supabase.from('reactions').delete().match({ card_id: id, user_id: user.id, kind })
-    else await supabase.from('reactions').insert({ card_id: id, kind })
+    else {
+      const { error } = await supabase.from('reactions').insert({ card_id: id, kind })
+      if (!error) notifyPartner('reaction', { card_id: id, reaction: kind })
+    }
     load()
   }
 
@@ -76,15 +80,19 @@ export default function CardDetail() {
         )}
         <div className="card stack-sm">
           {card.subjects?.length > 0 && <div className="chips static">{card.subjects.map((s) => <span key={s} className="pill orange">{s}</span>)}</div>}
-          {card.hard_text && <div><div className="label hard">困難點{card.hard_tags?.length ? '・' + card.hard_tags.join('、') : ''}</div><p>{card.hard_text}</p></div>}
+          {card.hard_text && <div><div className="label hard">困難點{card.hard_tags?.length ? '・' + card.hard_tags.map(tagLabel).join('、') : ''}</div><p>{card.hard_text}</p></div>}
           {card.good_text && <div><div className="label good">做得好</div><p>{card.good_text}</p></div>}
         </div>
 
         <div className="chips">
-          {REACTIONS.map(([k, t]) => {
-            const count = reactions.filter((r) => r.kind === k).length
-            const on = reactions.some((r) => r.kind === k && r.user_id === user.id)
-            return <button key={k} className={'chip blue' + (on ? ' on' : '')} aria-pressed={on} onClick={() => react(k)}>{t}{count ? ' ' + count : ''}</button>
+          {REACTIONS.map(({ kind, emoji, text }) => {
+            const count = reactions.filter((r) => r.kind === kind).length
+            const on = reactions.some((r) => r.kind === kind && r.user_id === user.id)
+            return (
+              <button key={kind} className={'react-btn' + (on ? ' on' : '')} aria-pressed={on} onClick={() => react(kind)}>
+                <span className="react-emoji" aria-hidden="true">{emoji}</span>{text}{count ? <b>{count}</b> : null}
+              </button>
+            )
           })}
         </div>
 

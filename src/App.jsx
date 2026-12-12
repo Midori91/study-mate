@@ -13,6 +13,7 @@ import GoalEdit from './pages/GoalEdit'
 import BetEdit from './pages/BetEdit'
 import ProfileEdit from './pages/ProfileEdit'
 import Partner from './pages/Partner'
+import Notifications from './pages/Notifications'
 
 export default function App() {
   const [session, setSession] = useState(undefined)
@@ -50,6 +51,7 @@ export default function App() {
             <Route path="/settings/bet" element={<BetEdit />} />
             <Route path="/settings/profile" element={<ProfileEdit />} />
             <Route path="/settings/partner" element={<Partner />} />
+            <Route path="/settings/notifications" element={<Notifications />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Gate>

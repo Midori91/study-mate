@@ -5,7 +5,7 @@ import { useApp } from '../lib/app'
 import { isoDow, short, today } from '../lib/dates'
 import { compressImage } from '../lib/image'
 import { Chips, Icon, Photo } from '../components/ui'
-import { HARD_TAGS } from './Home'
+import { HARD_TAGS, tagLabel } from '../lib/moods'
 
 const PERIOD = { daily: '每日', weekly: '每週', monthly: '每月' }
 export const MAX_PHOTOS = 6
@@ -157,7 +157,7 @@ export default function CardEditor() {
 
         <div className="field">
           <label htmlFor="hard" className="hard">今天的困難點</label>
-          <Chips options={HARD_TAGS} value={form.hard_tags} onChange={set('hard_tags')} tone="orange" />
+          <Chips options={HARD_TAGS.map((t) => [t, tagLabel(t)])} value={form.hard_tags} onChange={set('hard_tags')} tone="orange" />
           <textarea id="hard" rows={3} placeholder="心態、吸收狀況、時間不夠…" value={form.hard_text}
             onChange={(e) => set('hard_text')(e.target.value)} />
         </div>

@@ -67,6 +67,24 @@ npx supabase functions deploy ask-claude
 
 ---
 
+### 7. 推播通知（選用）
+1. **Database → Extensions** 開啟 `pg_cron` 和 `pg_net`
+2. 在 Mac 終端機產生兩樣東西（**不要貼到任何聊天或網頁**）：
+   ```bash
+   npx web-push generate-vapid-keys   # 推播金鑰（需要 Node.js，沒有的話先 brew install node）
+   openssl rand -hex 24               # 排程密碼
+   ```
+3. **Edge Functions → Secrets** 新增：
+   | Name | Value |
+   |---|---|
+   | `VAPID_PUBLIC_KEY` | 上面的 Public Key |
+   | `VAPID_PRIVATE_KEY` | 上面的 Private Key |
+   | `VAPID_SUBJECT` | `mailto:你的信箱` |
+   | `CRON_SECRET` | 上面的排程密碼 |
+4. 部署 `supabase/functions/send-push/index.ts`，函式名稱 **`send-push`**，部署後到它的設定**關掉 JWT 驗證**（Verify JWT／Enforce JWT verification）
+5. 打開 `supabase/migrations/003_push.sql`，把最下面的「你的排程密碼」換成同一串排程密碼，再到 SQL Editor 執行
+6. 網站 **設定 → 通知 → 開啟通知**。iPhone 要先「加入主畫面」，從主畫面圖示打開才能開啟
+
 ## 三、放到 GitHub Pages
 
 1. 在 GitHub 建一個新的 repo（例如 `study-buddy`），把這個資料夾的所有檔案推上去：
@@ -110,6 +128,7 @@ npx supabase functions deploy ask-claude
 | 飲料賭約 | 每週日 23:59 結算；兩人都低於門檻就互相抵銷；從開啟的那週開始算；規則一週只能改一次，而且要對方同意 |
 | 週回顧 | 兩人都送出後，才看得到對方寫的 |
 | 問 AI | 紀錄和照片只有自己看得到；每人每天有次數上限 |
+| 通知 | 被戳、留言、收到心情、夥伴送出週結算時通知；每晚到了自己設定的時間還沒上傳就提醒（預設 22:00）；週日 20:00 提醒寫週回顧；週一 09:00 公布飲料賭約 |
 
 ## 本機開發（選用）
 
@@ -126,10 +145,10 @@ src/pages/        各個畫面（首頁、上傳、留言、週回顧、問 AI�
 src/lib/          Supabase 連線、日期（台灣時間）、照片壓縮
 supabase/migrations/001_init.sql     資料表、權限、統計與結算
 supabase/functions/ask-claude/       幫你轉問 Claude 的後端（保管 API Key）
+supabase/functions/send-push/        推播通知
 .github/workflows/deploy.yml         自動部署到 GitHub Pages
 ```
 
 ## 之後可以加的
 
-- 推播提醒（每晚提醒上傳、夥伴留言通知）：需要 Web Push，iPhone 要先「加入主畫面」才收得到
 - 錯題本匯出、月曆檢視

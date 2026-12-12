@@ -3,15 +3,41 @@ import { supabase } from '../lib/supabase'
 import { useApp } from '../lib/app'
 import { addDays, short, today, weekNumber, weekStart } from '../lib/dates'
 import { Icon, Segmented, TabBar, Toast } from '../components/ui'
+import { notifyPartner } from '../lib/push'
 
 const EMPTY = { trend: null, trend_note: '', behind: '', reason: '', adjust: '', question: '' }
-const QUESTIONS = [
-  ['behind', '2. 哪裡落後了？'],
-  ['reason', '3. 原因是什麼？'],
-  ['adjust', '4. 下週要怎麼調整？'],
-  ['question', '5. 想問對方意見的一個問題'],
-]
-const TREND = { up: '進步', same: '差不多', down: '退步' }
+const TREND = { up: '📈 進步', same: '➖ 差不多', down: '📉 退步' }
+
+// 第 2–5 題依「跟上週比」的答案切換；存進同樣的四個欄位
+const QUESTION_SETS = {
+  up: {
+    note: '進步在哪裡？例如：平日每天都有讀到',
+    items: [
+      ['behind', '2. 這週做對了什麼？', '哪個安排、方法讓你讀得比較順？'],
+      ['reason', '3. 哪個習慣想繼續保持？', '例如：通勤背單字、早上先寫考古題'],
+      ['adjust', '4. 下週想多挑戰什麼？', '在現在的基礎上，多加一點點就好'],
+      ['question', '5. 想跟對方分享或請教的事', '你的好方法，或想問他的問題'],
+    ],
+  },
+  same: {
+    note: '說說這週的狀況',
+    items: [
+      ['behind', '2. 哪裡卡住、沒有往前？', '哪一科、哪一章，或哪個時段'],
+      ['reason', '3. 你覺得卡住的原因是什麼？', '時間、方法、心態，還是太累？'],
+      ['adjust', '4. 下週想試哪一個小改變？', '只改一件事，比較容易做到'],
+      ['question', '5. 想請對方給你什麼建議？', '例如：你都怎麼排複習？'],
+    ],
+  },
+  down: {
+    note: '退步在哪裡？例如：民法只讀了一半',
+    items: [
+      ['behind', '2. 哪裡落後了？', '哪一科、落後多少'],
+      ['reason', '3. 原因是什麼？', '加班、身體、心情，誠實寫就好'],
+      ['adjust', '4. 下週要怎麼調整？', '先訂一個一定做得到的最小目標'],
+      ['question', '5. 需要對方怎麼幫你？', '提醒、陪讀，或想問他的問題'],
+    ],
+  },
+}
 
 export default function Review() {
   const { user, partner, pair } = useApp()
@@ -64,6 +90,7 @@ export default function Review() {
     const row = { user_id: user.id, week_start: ws, ...mine }
     if (submit) row.submitted_at = mineRow?.submitted_at ?? new Date().toISOString()
     const { error } = await supabase.from('weekly_reviews').upsert(row, { onConflict: 'user_id,week_start' })
+    if (!error && submit && !mineRow?.submitted_at) notifyPartner('review')
     setToast(error ? '儲存失敗：' + error.message : submit ? '已送出週結算' : '已存成草稿')
     load()
   }
@@ -114,17 +141,26 @@ export default function Review() {
           <div className="field">
             <span className="q">1. 跟上週比起來怎麼樣？</span>
             <Segmented options={Object.entries(TREND)} value={mine.trend} onChange={(v) => setMine((m) => ({ ...m, trend: v }))} />
-            <textarea rows={2} aria-label="跟上週比較的說明" value={mine.trend_note} onChange={set('trend_note')} />
+            {mine.trend && (
+              <textarea rows={2} aria-label="跟上週比較的說明" placeholder={QUESTION_SETS[mine.trend].note}
+                value={mine.trend_note} onChange={set('trend_note')} />
+            )}
           </div>
-          {QUESTIONS.map(([k, q]) => (
-            <label key={k} className="field">
-              <span className="q">{q}</span>
-              <textarea rows={2} value={mine[k]} onChange={set(k)} />
-            </label>
-          ))}
+          {mine.trend ? (
+            <div key={mine.trend} className="stack fade-in">
+              {QUESTION_SETS[mine.trend].items.map(([k, q, hint]) => (
+                <label key={k} className="field">
+                  <span className="q">{q}</span>
+                  <textarea rows={2} placeholder={hint} value={mine[k]} onChange={set(k)} />
+                </label>
+              ))}
+            </div>
+          ) : (
+            <p className="muted small center">先選一個，下面的題目會跟著變</p>
+          )}
           <div className="row gap">
             <button className="btn outline grow" onClick={() => saveReview(false)}>存草稿</button>
-            <button className="btn primary grow" onClick={() => saveReview(true)}>{mineRow?.submitted_at ? '更新' : '送出週結算'}</button>
+            <button className="btn primary grow" disabled={!mine.trend} onClick={() => saveReview(true)}>{mineRow?.submitted_at ? '更新' : '送出週結算'}</button>
           </div>
         </section>
 
@@ -136,13 +172,13 @@ export default function Review() {
             ) : (
               <>
                 <div><div className="q">1. 跟上週比</div><p>{TREND[theirs.trend] ?? '—'}{theirs.trend_note ? '：' + theirs.trend_note : ''}</p></div>
-                {QUESTIONS.map(([k, q]) => <div key={k}><div className="q">{q}</div><p>{theirs[k] || '—'}</p></div>)}
+                {QUESTION_SETS[theirs.trend ?? 'same'].items.map(([k, q]) => <div key={k}><div className="q">{q}</div><p>{theirs[k] || '—'}</p></div>)}
                 <div className="stack-sm">
                   {replies.map((r) => (
                     <div key={r.id} className="reply"><b>{nameOf(r.user_id)}：</b>{r.body}</div>
                   ))}
                   <form className="row gap" onSubmit={sendReply}>
-                    <input className="grow" aria-label="回覆" placeholder="回答他的問題…" value={reply} onChange={(e) => setReply(e.target.value)} />
+                    <input className="grow" aria-label="回覆" placeholder={theirs.trend === 'down' ? '給他一點打氣或建議…' : '回覆他的分享或問題…'} value={reply} onChange={(e) => setReply(e.target.value)} />
                     <button className="btn primary small">回覆</button>
                   </form>
                 </div>
