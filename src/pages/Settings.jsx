@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useApp } from '../lib/app'
 import { DOW_SHORT } from '../lib/dates'
 import { Icon, TabBar } from '../components/ui'
+import { APP_VERSION } from '../lib/update'
 
 export const PERIOD = { daily: '每日', weekly: '每週', monthly: '每月' }
 
@@ -75,6 +76,7 @@ export default function Settings() {
               <span className="muted small">{user.email}</span></button>
           </div>
         </section>
+        <p className="muted tiny center">版本 {APP_VERSION}</p>
       </main>
       <TabBar />
     </div>

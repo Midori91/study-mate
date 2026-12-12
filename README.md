@@ -85,6 +85,9 @@ npx supabase functions deploy ask-claude
 5. 打開 `supabase/migrations/003_push.sql`，把最下面的「你的排程密碼」換成同一串排程密碼，再到 SQL Editor 執行
 6. 網站 **設定 → 通知 → 開啟通知**。iPhone 要先「加入主畫面」，從主畫面圖示打開才能開啟
 
+### 8. 即時更新
+SQL Editor 執行 `supabase/migrations/004_realtime.sql`。之後夥伴上傳小卡、留言、送心情、送出週結算時，畫面不用重新整理就會自動出現。
+
 ## 三、放到 GitHub Pages
 
 1. 在 GitHub 建一個新的 repo（例如 `study-buddy`），把這個資料夾的所有檔案推上去：
@@ -129,6 +132,7 @@ npx supabase functions deploy ask-claude
 | 週回顧 | 兩人都送出後，才看得到對方寫的 |
 | 問 AI | 紀錄和照片只有自己看得到；每人每天有次數上限 |
 | 通知 | 被戳、留言、收到心情、夥伴送出週結算時通知；每晚到了自己設定的時間還沒上傳就提醒（預設 22:00）；週日 20:00 提醒寫週回顧；週一 09:00 公布飲料賭約 |
+| 自動更新 | 內容：夥伴有新動作時畫面自動更新，App 從背景回到前景時也會補抓。網站：推上 GitHub 部署完後，手機回到 App 時會自動換新版；正在打字的頁面只會顯示「立即更新」按鈕，不會打斷你。版本號在設定頁最下面 |
 
 ## 本機開發（選用）
 

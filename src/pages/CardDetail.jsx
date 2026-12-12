@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { useLive } from '../lib/live'
 import { useApp } from '../lib/app'
 import { short, timeOf } from '../lib/dates'
 import { Avatar, Icon, Photo, TopBar } from '../components/ui'
@@ -32,6 +33,11 @@ export default function CardDetail() {
   }, [id])
 
   useEffect(() => { load() }, [load])
+  useLive([
+    { table: 'comments', filter: `card_id=eq.${id}` },
+    { table: 'reactions', filter: `card_id=eq.${id}` },
+    { table: 'cards', filter: `id=eq.${id}` },
+  ], load, [id, load])
 
   async function send(e) {
     e.preventDefault()

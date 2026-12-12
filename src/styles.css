@@ -309,3 +309,6 @@ h2.section-head { font-weight: 700; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* 新版本提示 */
+.update-banner { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 12px; background: var(--ink); color: #fff; padding: 6px 6px 6px 16px; border-radius: 24px; font-size: 14px; box-shadow: 0 6px 18px rgba(30, 34, 48, .25); animation: fadeUp .3s ease both; white-space: nowrap; }

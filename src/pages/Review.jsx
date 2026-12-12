@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { useLive } from '../lib/live'
 import { useApp } from '../lib/app'
 import { addDays, short, today, weekNumber, weekStart } from '../lib/dates'
 import { Icon, Segmented, TabBar, Toast } from '../components/ui'
@@ -53,7 +54,8 @@ export default function Review() {
   const [reply, setReply] = useState('')
   const [toast, setToast] = useState('')
 
-  const load = useCallback(async () => {
+  // live：即時更新時不要蓋掉正在填寫的表單
+  const load = useCallback(async (live) => {
     if (pair) await supabase.rpc('settle_my_weeks')
     const until = ws === thisWeek ? t : null
     const prev = addDays(ws, -7)
@@ -67,7 +69,7 @@ export default function Review() {
     const m = reviews?.find((r) => r.user_id === user.id) ?? null
     const o = reviews?.find((r) => r.user_id !== user.id) ?? null
     setMineRow(m)
-    setMine(m ? { ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, m[k] ?? EMPTY[k]])) } : EMPTY)
+    if (!live) setMine(m ? { ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, m[k] ?? EMPTY[k]])) } : EMPTY)
     setTheirs(o)
     if (o) {
       const { data: r } = await supabase.from('review_replies').select('*').eq('review_id', o.id).order('created_at')
@@ -85,6 +87,7 @@ export default function Review() {
   }, [ws, thisWeek, t, user.id, partner?.id, pair])
 
   useEffect(() => { load() }, [load])
+  useLive(['weekly_reviews', 'review_replies', 'bet_results', 'bet_settings', 'cards'], () => load(true), [load])
 
   async function saveReview(submit) {
     const row = { user_id: user.id, week_start: ws, ...mine }

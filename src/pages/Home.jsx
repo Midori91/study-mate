@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { useLive } from '../lib/live'
 import { useApp } from '../lib/app'
 import { addDays, daysBetween, isoDow, label, short, timeOf, today, weekStart } from '../lib/dates'
 import { REACTIONS, tagLabel } from '../lib/moods'
@@ -36,8 +37,9 @@ export default function Home() {
   const [data, setData] = useState(null)
   const [toast, setToast] = useState('')
 
-  const load = useCallback(async () => {
-    setData(null)
+  // silent：即時更新時不要閃骨架畫面
+  const load = useCallback(async (silent) => {
+    if (!silent) setData(null)
     const ids = [user.id, partner?.id].filter(Boolean)
     const ws = weekStart(day)
     const [{ data: cards }, { data: goals }, { data: logs }, { data: recent }, { data: pokes }] = await Promise.all([
@@ -76,6 +78,7 @@ export default function Home() {
   }, [day, user.id, partner?.id, t])
 
   useEffect(() => { load() }, [load])
+  useLive(['cards', 'comments', 'reactions', 'pokes'], () => load(true), [load])
 
   // ───── 卡片跟著手指滑動，放開後整疊飛出去、新的一天從另一邊滑進來 ─────
   const deckRef = useRef(null)

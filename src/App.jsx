@@ -14,6 +14,7 @@ import BetEdit from './pages/BetEdit'
 import ProfileEdit from './pages/ProfileEdit'
 import Partner from './pages/Partner'
 import Notifications from './pages/Notifications'
+import { UpdateBanner } from './lib/update'
 
 export default function App() {
   const [session, setSession] = useState(undefined)
@@ -39,6 +40,7 @@ export default function App() {
   return (
     <AppProvider session={session}>
       <HashRouter>
+        <UpdateBanner />
         <Gate>
           <Routes>
             <Route path="/" element={<Home />} />
