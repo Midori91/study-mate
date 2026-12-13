@@ -18,6 +18,8 @@ export default function CardEditor() {
   const [form, setForm] = useState({ subjects: [], hard_tags: [], hard_text: '', good_text: '' })
   const [goals, setGoals] = useState([])
   const [logs, setLogs] = useState({})
+  const [customTags, setCustomTags] = useState([])   // 自己新增過的困難點分類
+  const [newTag, setNewTag] = useState(null)         // null：沒在輸入；字串：正在輸入的新分類
   // 照片清單：{ path } 是已上傳的，{ file, url } 是這次新加的
   const [photos, setPhotos] = useState([])
   const [busy, setBusy] = useState(false)
@@ -27,11 +29,15 @@ export default function CardEditor() {
 
   useEffect(() => {
     (async () => {
-      const [{ data: c }, { data: g }, { data: l }] = await Promise.all([
+      const [{ data: c }, { data: g }, { data: l }, { data: past }] = await Promise.all([
         supabase.from('cards').select('*').eq('user_id', user.id).eq('day', day).maybeSingle(),
         supabase.from('goals').select('*').eq('user_id', user.id).eq('archived', false).order('created_at'),
         supabase.from('goal_logs').select('*').eq('user_id', user.id).eq('day', day),
+        supabase.from('cards').select('hard_tags').eq('user_id', user.id).order('day', { ascending: false }).limit(90),
       ])
+      // 以前小卡用過的自訂分類，下次也會出現在選項裡
+      const used = [...new Set([...(past ?? []).flatMap((x) => x.hard_tags ?? []), ...(c?.hard_tags ?? [])])]
+      setCustomTags(used.filter((t) => !HARD_TAGS.includes(t)))
       if (c) {
         setCard(c)
         setPhotos((c.photo_paths ?? []).map((path) => ({ key: path, path })))
@@ -102,6 +108,14 @@ export default function CardEditor() {
     const added = files.slice(0, Math.max(room, 0)).map((file, i) => ({ key: `new-${Date.now()}-${i}`, file, url: URL.createObjectURL(file) }))
     setPhotos((list) => [...list, ...added])
   }
+  function addTag() {
+    const t = (newTag ?? '').trim()
+    if (t) {
+      if (!HARD_TAGS.includes(t) && !customTags.includes(t)) setCustomTags((list) => [...list, t])
+      setForm((f) => ({ ...f, hard_tags: f.hard_tags.includes(t) ? f.hard_tags : [...f.hard_tags, t] }))
+    }
+    setNewTag(null)
+  }
   function removePhoto(key) {
     setPhotos((list) => {
       const p = list.find((x) => x.key === key)
@@ -157,7 +171,20 @@ export default function CardEditor() {
 
         <div className="field">
           <label htmlFor="hard" className="hard">今天的困難點</label>
-          <Chips options={HARD_TAGS.map((t) => [t, tagLabel(t)])} value={form.hard_tags} onChange={set('hard_tags')} tone="orange" />
+          <div className="chips">
+            <Chips options={[...HARD_TAGS, ...customTags].map((t) => [t, tagLabel(t)])} value={form.hard_tags} onChange={set('hard_tags')} tone="orange" />
+            {newTag === null ? (
+              <button type="button" className="chip orange add-chip" aria-label="新增困難點分類" onClick={() => setNewTag('')}>＋</button>
+            ) : (
+              <span className="new-tag">
+                <input autoFocus maxLength={8} aria-label="新的困難點分類" placeholder="例如：體力"
+                  value={newTag} onChange={(e) => setNewTag(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag() } if (e.key === 'Escape') setNewTag(null) }} />
+                <button type="button" className="chip orange on" onClick={addTag}>加入</button>
+                <button type="button" className="chip" aria-label="取消" onClick={() => setNewTag(null)}>✕</button>
+              </span>
+            )}
+          </div>
           <textarea id="hard" rows={3} placeholder="心態、吸收狀況、時間不夠…" value={form.hard_text}
             onChange={(e) => set('hard_text')(e.target.value)} />
         </div>
