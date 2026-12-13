@@ -439,13 +439,7 @@ html, body { overscroll-behavior: none; }
 .upload-card .cta-icon { width: 52px; height: 52px; }
 .swipe-hint { padding: 2px 0 6px; }
 
-/* 還是放不下（畫面比較矮的手機）：再縮一次 */
-.deck-inner.tight .polaroid .photo.thumb { width: 66px; height: 78px; }
-.deck-inner.tight .note-block p { -webkit-line-clamp: 1; }
-.deck-inner.tight .home-card { padding: 12px 14px; gap: 6px; }
-.deck-inner.tight .home-card .card-head { min-height: 28px; }
-.deck-inner.tighter .polaroid .photo.thumb { width: 56px; height: 64px; }
-.deck-inner.tighter .note-block { padding: 3px 8px; }
-.deck-inner.tighter .note-block p { font-size: 13px; }
-.deck-inner.tighter .summary-text { gap: 4px; }
-.deck-inner.tighter .home-card .card-foot { padding-top: 6px; }
+/* 自適應：每張卡至少佔可用高度的一半，照片和文字行數依空間調整（數值由首頁算好放在 CSS 變數） */
+.deck-inner.sized > .home-card { min-height: var(--card-h); }
+.deck-inner.sized .polaroid .photo.thumb { width: var(--thumb-w); height: var(--thumb-h); }
+.deck-inner.sized .note-block p { -webkit-line-clamp: var(--lines); }
