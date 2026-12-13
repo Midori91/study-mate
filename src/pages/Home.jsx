@@ -99,36 +99,77 @@ export default function Home() {
     }, 200)
   }, [day, t, phase])
 
-  function onPointerDown(e) {
-    if (e.pointerType === 'mouse' && e.button !== 0) return
-    drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, active: false }
-    moved.current = false
+  // ───── 手勢：先判斷方向再鎖定。偏向左右（斜度約 60° 以內）就當成切換日期，並擋掉瀏覽器的上下捲動 ─────
+  const live = useRef({})
+  live.current = { day, t, goTo, offset }
+  const lockAxis = (dx, dy) => {
+    const el = deckRef.current
+    const canScroll = el && el.scrollHeight > el.clientHeight + 2
+    if (!canScroll) return 'x'                      // 卡片沒超出畫面，沒有東西可以上下捲
+    return Math.abs(dx) >= Math.abs(dy) * 0.6 ? 'x' : 'y'
   }
-  function onPointerMove(e) {
+  const startDrag = (x, y) => { drag.current = { x, y, axis: null }; moved.current = false }
+  // 回傳 true 代表這次移動是左右滑，要擋掉捲動
+  const moveDrag = (x, y) => {
     const s = drag.current
-    if (!s || s.id !== e.pointerId) return
-    const dx = e.clientX - s.x
-    const dy = e.clientY - s.y
-    if (!s.active) {
-      if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.2) {
-        if (Math.abs(dy) > 12) drag.current = null // 是上下捲動，放棄
-        return
-      }
-      s.active = true
-      moved.current = true
-      deckRef.current?.setPointerCapture?.(e.pointerId)
-      setPhase('dragging')
+    if (!s) return false
+    const dx = x - s.x
+    const dy = y - s.y
+    if (!s.axis) {
+      if (Math.hypot(dx, dy) < 6) return false
+      s.axis = lockAxis(dx, dy)
+      if (s.axis === 'x') { moved.current = true; setPhase('dragging') }
     }
+    if (s.axis !== 'x') return false
+    const { day: d, t: today_ } = live.current
     // 已經是今天就不能再往後，加上阻力
-    setOffset(dx < 0 && day >= t ? dx * 0.25 : dx)
+    const off = dx < 0 && d >= today_ ? dx * 0.25 : dx
+    live.current.offset = off
+    setOffset(off)
+    return true
   }
-  function onPointerUp() {
+  const endDrag = () => {
     const s = drag.current
     drag.current = null
-    if (!s?.active) return
-    if (offset > SWIPE_DISTANCE) goTo(-1)
-    else if (offset < -SWIPE_DISTANCE && day < t) goTo(1)
+    if (s?.axis !== 'x') return
+    const { day: d, t: today_, goTo: go, offset: off } = live.current
+    if (off > SWIPE_DISTANCE) go(-1)
+    else if (off < -SWIPE_DISTANCE && d < today_) go(1)
     else { setPhase('idle'); setOffset(0) }
+  }
+
+  // 手機：用 touch 事件（非 passive 才能擋掉捲動）
+  useEffect(() => {
+    const el = deckRef.current
+    if (!el) return
+    const ts = (e) => { if (e.touches.length === 1) startDrag(e.touches[0].clientX, e.touches[0].clientY); else drag.current = null }
+    const tm = (e) => { if (e.touches.length === 1 && moveDrag(e.touches[0].clientX, e.touches[0].clientY) && e.cancelable) e.preventDefault() }
+    const te = () => endDrag()
+    el.addEventListener('touchstart', ts, { passive: true })
+    el.addEventListener('touchmove', tm, { passive: false })
+    el.addEventListener('touchend', te)
+    el.addEventListener('touchcancel', te)
+    return () => {
+      el.removeEventListener('touchstart', ts)
+      el.removeEventListener('touchmove', tm)
+      el.removeEventListener('touchend', te)
+      el.removeEventListener('touchcancel', te)
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // 電腦：用滑鼠拖曳
+  function onPointerDown(e) {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return
+    startDrag(e.clientX, e.clientY)
+  }
+  function onPointerMove(e) {
+    if (e.pointerType !== 'mouse' || !drag.current) return
+    if (moveDrag(e.clientX, e.clientY)) deckRef.current?.setPointerCapture?.(e.pointerId)
+  }
+  function onPointerUp(e) {
+    if (e.pointerType !== 'mouse') return
+    endDrag()
   }
   // 剛滑完不要觸發點擊進入卡片
   const onClickCapture = (e) => { if (moved.current) { e.stopPropagation(); e.preventDefault(); moved.current = false } }

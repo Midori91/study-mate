@@ -400,3 +400,7 @@ input, textarea, select { font-size: 16px !important; }
 .bet-result.win { background: #E6F3EC; color: #1F5A3A; }
 .bet-result.lose { background: #FFF5EC; color: #8A3E14; }
 .bet-result.even { background: var(--blue-soft); color: var(--blue-dark); }
+
+/* 防止整頁上下回彈；卡片區自己捲到底時也不要帶動整頁 */
+html, body { overscroll-behavior: none; }
+.home-cards { overscroll-behavior: contain; }
