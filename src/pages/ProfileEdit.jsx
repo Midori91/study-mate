@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { forgetUrl, supabase } from '../lib/supabase'
-import { squareImage } from '../lib/image'
+import AvatarCropper from '../components/AvatarCropper'
 import { useApp } from '../lib/app'
 import { Avatar, Icon, TopBar } from '../components/ui'
 
@@ -17,17 +17,20 @@ export default function ProfileEdit() {
   const [newSubject, setNewSubject] = useState('')
   const [err, setErr] = useState('')
   const [avatarBusy, setAvatarBusy] = useState(false)
+  const [cropFile, setCropFile] = useState(null)   // 選好照片後先開裁切畫面
   const fileRef = useRef()
 
-  // 換頭像：選好照片就直接存，不用再按「儲存」
-  async function changeAvatar(e) {
+  function pickAvatar(e) {
     const file = e.target.files?.[0]
     e.target.value = ''
-    if (!file) return
+    if (file) setCropFile(file)
+  }
+  // 裁好就直接存，不用再按「儲存」
+  async function saveAvatar(blob) {
+    setCropFile(null)
     setAvatarBusy(true)
     setErr('')
     try {
-      const blob = await squareImage(file)
       const path = `${user.id}/${Date.now()}.jpg`
       const { error } = await supabase.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg' })
       if (error) throw error
@@ -85,7 +88,7 @@ export default function ProfileEdit() {
               {profile?.avatar_path && <button type="button" className="btn link small danger" disabled={avatarBusy} onClick={removeAvatar}>移除</button>}
             </div>
           </div>
-          <input ref={fileRef} type="file" accept="image/*" hidden onChange={changeAvatar} />
+          <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickAvatar} />
         </section>
         <section className="card stack">
           <label className="field"><span className="q">名字（夥伴會看到）</span>
@@ -112,6 +115,7 @@ export default function ProfileEdit() {
           {err && <p className="note error">{err}</p>}
         </section>
       </main>
+      {cropFile && <AvatarCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={saveAvatar} />}
     </div>
   )
 }
