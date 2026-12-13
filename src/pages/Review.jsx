@@ -5,6 +5,7 @@ import { useApp } from '../lib/app'
 import { addDays, short, today, weekNumber, weekStart } from '../lib/dates'
 import { Icon, Segmented, TabBar, Toast } from '../components/ui'
 import { notifyPartner } from '../lib/push'
+import { CheerCard, weeklyCheer } from '../lib/cheer'
 
 const EMPTY = { trend: null, trend_note: '', behind: '', reason: '', adjust: '', question: '' }
 const TREND = { up: '📈 進步', same: '➖ 差不多', down: '📉 退步' }
@@ -53,6 +54,9 @@ export default function Review() {
   const [replies, setReplies] = useState([])
   const [reply, setReply] = useState('')
   const [toast, setToast] = useState('')
+  const [editing, setEditing] = useState(null)   // null：照有沒有存過決定；存過就顯示成卡片
+  const [cheer, setCheer] = useState(null)
+  useEffect(() => { setEditing(null) }, [ws])
 
   // live：即時更新時不要蓋掉正在填寫的表單
   const load = useCallback(async (live) => {
@@ -93,8 +97,14 @@ export default function Review() {
     const row = { user_id: user.id, week_start: ws, ...mine }
     if (submit) row.submitted_at = mineRow?.submitted_at ?? new Date().toISOString()
     const { error } = await supabase.from('weekly_reviews').upsert(row, { onConflict: 'user_id,week_start' })
-    if (!error && submit && !mineRow?.submitted_at) notifyPartner('review')
-    setToast(error ? '儲存失敗：' + error.message : submit ? '已送出週結算' : '已存成草稿')
+    const firstSubmit = !error && submit && !mineRow?.submitted_at
+    if (firstSubmit) notifyPartner('review')
+    if (error) setToast('儲存失敗：' + error.message)
+    else {
+      setEditing(false)
+      if (firstSubmit) setCheer(weeklyCheer(mine.trend))
+      else setToast(submit ? '已更新週結算' : '已存成草稿')
+    }
     load()
   }
 
@@ -136,6 +146,26 @@ export default function Review() {
 
         {bet && <BetCard bet={bet} ws={ws} isCurrent={ws === thisWeek} stats={stats} user={user} nameOf={nameOf} onPaid={markPaid} />}
 
+        {mineRow && !(editing ?? !mineRow) ? (
+          <section className="card stack review-card">
+            <div className="row between">
+              <h2>我的週結算</h2>
+              <div className="row gap">
+                {mineRow.submitted_at
+                  ? <span className="pill green">✓ 已送出</span>
+                  : <span className="pill warn">草稿</span>}
+                <button className="btn ghost small" onClick={() => setEditing(true)}>編輯</button>
+              </div>
+            </div>
+            <ReviewSummary review={mineRow} />
+            {!mineRow.submitted_at && (
+              <>
+                <button className="btn primary block" disabled={!mineRow.trend} onClick={() => saveReview(true)}>送出週結算</button>
+                {!mineRow.trend && <p className="muted small center">先按「編輯」選第 1 題，才能送出</p>}
+              </>
+            )}
+          </section>
+        ) : (
         <section className="card stack">
           <div className="row between">
             <h2>我的週結算</h2>
@@ -165,7 +195,9 @@ export default function Review() {
             <button className="btn outline grow" onClick={() => saveReview(false)}>存草稿</button>
             <button className="btn primary grow" disabled={!mine.trend} onClick={() => saveReview(true)}>{mineRow?.submitted_at ? '更新' : '送出週結算'}</button>
           </div>
+          {mineRow && <button className="btn link small" onClick={() => { setEditing(false); load() }}>取消編輯</button>}
         </section>
+        )}
 
         {partner && (
           <section className="card stack">
@@ -174,8 +206,7 @@ export default function Review() {
               <p className="muted small">{mineRow?.submitted_at ? `${partner.display_name} 還沒送出` : '你送出之後就能看到'}</p>
             ) : (
               <>
-                <div><div className="q">1. 跟上週比</div><p>{TREND[theirs.trend] ?? '—'}{theirs.trend_note ? '：' + theirs.trend_note : ''}</p></div>
-                {QUESTION_SETS[theirs.trend ?? 'same'].items.map(([k, q]) => <div key={k}><div className="q">{q}</div><p>{theirs[k] || '—'}</p></div>)}
+                <ReviewSummary review={theirs} />
                 <div className="stack-sm">
                   {replies.map((r) => (
                     <div key={r.id} className="reply"><b>{nameOf(r.user_id)}：</b>{r.body}</div>
@@ -191,7 +222,27 @@ export default function Review() {
         )}
       </main>
       <Toast message={toast} onDone={() => setToast('')} />
+      <CheerCard cheer={cheer} onClose={() => setCheer(null)} />
       <TabBar />
+    </div>
+  )
+}
+
+// 週結算的卡片樣子（自己的、夥伴的都用這個）
+function ReviewSummary({ review }) {
+  const set = QUESTION_SETS[review.trend ?? 'same']
+  return (
+    <div className="stack-sm">
+      <div className={'trend-banner ' + (review.trend ?? 'none')}>
+        <b>{review.trend ? TREND[review.trend] : '還沒選跟上週比'}</b>
+        {review.trend_note && <p>{review.trend_note}</p>}
+      </div>
+      {set.items.map(([k, q]) => (
+        <div key={k} className="qa">
+          <div className="q">{q.replace(/^\d\. /, '')}</div>
+          <p className={review[k] ? '' : 'muted'}>{review[k] || '（沒有填）'}</p>
+        </div>
+      ))}
     </div>
   )
 }

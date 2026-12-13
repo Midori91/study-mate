@@ -337,3 +337,38 @@ html.dev-mode .update-banner { top: calc(env(safe-area-inset-top, 0px) + 50px); 
 input[type=date] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; min-height: 46px; text-align: left; background: #fff; }
 input[type=date]::-webkit-date-and-time-value { text-align: left; margin: 0; }
 .day-pill input[type=date] { min-height: 0; max-width: none; }
+
+/* 頭像照片 */
+.avatar { overflow: hidden; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar-edit { display: flex; align-items: center; gap: 16px; }
+.avatar-btn { position: relative; border: 0; background: none; padding: 0; border-radius: 50%; flex: none; }
+.avatar-cam { position: absolute; right: -2px; bottom: -2px; width: 30px; height: 30px; border-radius: 15px; background: #fff; color: var(--ink); display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(0, 0, 0, .2); }
+
+/* 鼓勵卡片 */
+.cheer-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(30, 34, 48, .45); display: flex; align-items: center; justify-content: center; padding: 24px; animation: fadeIn .2s ease both; }
+.cheer-card { position: relative; width: 100%; max-width: 340px; background: #fff; border-radius: 24px; padding: 32px 24px 20px; text-align: center; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 20px 50px rgba(30, 34, 48, .3); animation: cheerIn .5s cubic-bezier(.2, .9, .3, 1.3) both; }
+.cheer-card h2 { font-size: 22px; }
+.cheer-card p { font-size: 15px; color: var(--ink); }
+.cheer-extra { background: var(--blue-soft); color: var(--blue-dark) !important; border-radius: 12px; padding: 10px 12px; font-size: 14px !important; }
+.cheer-card .btn { margin-top: 8px; }
+.cheer-emoji { font-size: 64px; line-height: 1; animation: cheerEmoji .8s .15s ease both; }
+.cheer-burst { position: absolute; left: 50%; top: 56px; pointer-events: none; }
+.cheer-burst span { position: absolute; font-size: 20px; opacity: 0; animation: burst 1s calc(.2s + var(--i) * .05s) ease-out both; transform-origin: center; --a: calc(var(--i) * 60deg); }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cheerIn { from { opacity: 0; transform: translateY(30px) scale(.85); } to { opacity: 1; transform: none; } }
+@keyframes cheerEmoji { 0% { transform: scale(.3) rotate(-20deg); } 60% { transform: scale(1.2) rotate(8deg); } 100% { transform: scale(1) rotate(0); } }
+@keyframes burst { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(.5); } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-90px) scale(1.1); } }
+
+/* 週結算卡片 */
+.pill.green { background: #E6F3EC; color: #2E6B4A; }
+.trend-banner { border-radius: 12px; padding: 10px 12px; background: var(--line-soft); }
+.trend-banner.up { background: #E6F3EC; color: #1F5A3A; }
+.trend-banner.same { background: var(--blue-soft); color: var(--blue-dark); }
+.trend-banner.down { background: #FFF5EC; color: #8A3E14; }
+.trend-banner p { color: var(--ink); font-size: 14px; margin-top: 2px; }
+.qa { padding: 8px 2px; border-bottom: 1px solid var(--line-soft); }
+.qa:last-child { border-bottom: 0; }
+.qa .q { color: var(--muted); font-size: 12px; }
+.qa p { font-size: 14px; }
+.review-card { animation: fadeUp .25s ease both; }

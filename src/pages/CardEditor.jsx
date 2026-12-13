@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { forgetUrl, supabase } from '../lib/supabase'
 import { useApp } from '../lib/app'
-import { isoDow, short, today } from '../lib/dates'
+import { isoDow, short, today, addDays } from '../lib/dates'
 import { compressImage } from '../lib/image'
+import { cardCheer, streakOf } from '../lib/cheer'
 import { Chips, Icon, Photo } from '../components/ui'
 import { HARD_TAGS, tagLabel } from '../lib/moods'
 
@@ -91,7 +92,13 @@ export default function CardEditor() {
         const { error: logErr } = await supabase.from('goal_logs').upsert(logRows, { onConflict: 'goal_id,day' })
         if (logErr) throw logErr
       }
-      nav('/', { replace: true })
+      // 第一次發布今天的小卡 → 回首頁時跳出鼓勵卡片
+      let cheer = null
+      if (!card) {
+        const { data: recent } = await supabase.from('cards').select('day').eq('user_id', user.id).gte('day', addDays(day, -120))
+        cheer = cardCheer({ streak: streakOf((recent ?? []).map((r) => r.day), day), hardTags: form.hard_tags })
+      }
+      nav('/', { replace: true, state: cheer ? { cheer } : null })
     } catch (e) {
       if (uploaded.length) await supabase.storage.from('cards').remove(uploaded)
       setErr(e.message?.includes('row-level security') ? '過了午夜，這張卡已經鎖定了' : '儲存失敗：' + e.message)

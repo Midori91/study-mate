@@ -31,3 +31,16 @@ async function loadBitmap(file) {
     URL.revokeObjectURL(url)
   }
 }
+
+// 頭像：從中間裁成正方形，縮到 400×400
+export async function squareImage(file, size = 400, quality = 0.85) {
+  const bitmap = await loadBitmap(file)
+  const side = Math.min(bitmap.width, bitmap.height)
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  canvas.getContext('2d').drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size)
+  return await new Promise((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('照片轉檔失敗'))), 'image/jpeg', quality)
+  )
+}

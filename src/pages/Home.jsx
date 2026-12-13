@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useLive } from '../lib/live'
 import { useApp } from '../lib/app'
@@ -7,6 +7,7 @@ import { addDays, daysBetween, isoDow, label, short, timeOf, today, weekStart } 
 import { REACTIONS, tagLabel } from '../lib/moods'
 import { Avatar, Icon, Photo, TabBar, Toast } from '../components/ui'
 import { notifyPartner } from '../lib/push'
+import { CheerCard, streakOf } from '../lib/cheer'
 
 const SWIPE_DISTANCE = 80   // 滑超過這個距離就換一天
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -20,18 +21,11 @@ function greeting() {
   return '晚安'
 }
 
-// 連續上傳天數：今天還沒傳就從昨天開始算
-function streakOf(days, t) {
-  const set = new Set(days)
-  let d = set.has(t) ? t : addDays(t, -1)
-  let n = 0
-  while (set.has(d)) { n++; d = addDays(d, -1) }
-  return n
-}
-
 export default function Home() {
   const { user, profile, partner } = useApp()
   const nav = useNavigate()
+  const location = useLocation()
+  const cheer = location.state?.cheer ?? null
   const t = today()
   const [day, setDay] = useState(t)
   const [data, setData] = useState(null)
@@ -252,6 +246,7 @@ export default function Home() {
       </main>
       <p className="swipe-hint muted small">← 往右滑看前一天</p>
       <Toast message={toast} onDone={() => setToast('')} />
+      <CheerCard cheer={cheer} onClose={() => nav('/', { replace: true, state: null })} />
       <TabBar />
     </div>
   )

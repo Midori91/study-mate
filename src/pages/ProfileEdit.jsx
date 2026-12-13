@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
+import { forgetUrl, supabase } from '../lib/supabase'
+import { squareImage } from '../lib/image'
 import { useApp } from '../lib/app'
-import { Icon, TopBar } from '../components/ui'
+import { Avatar, Icon, TopBar } from '../components/ui'
 
 export default function ProfileEdit() {
   const { user, profile, refresh } = useApp()
@@ -15,6 +16,39 @@ export default function ProfileEdit() {
   })
   const [newSubject, setNewSubject] = useState('')
   const [err, setErr] = useState('')
+  const [avatarBusy, setAvatarBusy] = useState(false)
+  const fileRef = useRef()
+
+  // 換頭像：選好照片就直接存，不用再按「儲存」
+  async function changeAvatar(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setAvatarBusy(true)
+    setErr('')
+    try {
+      const blob = await squareImage(file)
+      const path = `${user.id}/${Date.now()}.jpg`
+      const { error } = await supabase.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg' })
+      if (error) throw error
+      const { error: upErr } = await supabase.from('profiles').update({ avatar_path: path }).eq('id', user.id)
+      if (upErr) throw upErr
+      if (profile?.avatar_path) { await supabase.storage.from('avatars').remove([profile.avatar_path]); forgetUrl('avatars', profile.avatar_path) }
+      await refresh()
+    } catch (e2) {
+      setErr('頭像上傳失敗：' + e2.message)
+    }
+    setAvatarBusy(false)
+  }
+  async function removeAvatar() {
+    if (!profile?.avatar_path) return
+    setAvatarBusy(true)
+    await supabase.from('profiles').update({ avatar_path: null }).eq('id', user.id)
+    await supabase.storage.from('avatars').remove([profile.avatar_path])
+    forgetUrl('avatars', profile.avatar_path)
+    await refresh()
+    setAvatarBusy(false)
+  }
 
   function addSubject() {
     const s = newSubject.trim()
@@ -38,6 +72,21 @@ export default function ProfileEdit() {
     <div className="screen">
       <TopBar title="個人資料" right={<button className="btn primary small" onClick={save}>儲存</button>} />
       <main className="scroll pad stack">
+        <section className="card avatar-edit">
+          <button type="button" className="avatar-btn" aria-label="更換頭像" disabled={avatarBusy} onClick={() => fileRef.current.click()}>
+            <Avatar size={84} />
+            <span className="avatar-cam"><Icon name="camera" size={16} stroke={2} /></span>
+          </button>
+          <div className="stack-sm grow">
+            <b>{avatarBusy ? '處理中…' : '頭像'}</b>
+            <span className="muted small">夥伴會在小卡和留言看到你的頭像</span>
+            <div className="row gap">
+              <button type="button" className="btn outline small" disabled={avatarBusy} onClick={() => fileRef.current.click()}>換照片</button>
+              {profile?.avatar_path && <button type="button" className="btn link small danger" disabled={avatarBusy} onClick={removeAvatar}>移除</button>}
+            </div>
+          </div>
+          <input ref={fileRef} type="file" accept="image/*" hidden onChange={changeAvatar} />
+        </section>
         <section className="card stack">
           <label className="field"><span className="q">名字（夥伴會看到）</span>
             <input value={f.display_name} onChange={(e) => setF({ ...f, display_name: e.target.value })} /></label>

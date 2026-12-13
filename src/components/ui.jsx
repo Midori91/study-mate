@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { signedUrl } from '../lib/supabase'
+import { useApp } from '../lib/app'
 
 const paths = {
   ai: <><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" /></>,
@@ -55,8 +56,24 @@ export function initialOf(name) {
   return clean.charAt(0).toUpperCase() || '友'
 }
 
-export function Avatar({ name, partner }) {
-  return <span className={'avatar ' + (partner ? 'partner' : 'me')}>{partner ? initialOf(name) : '我'}</span>
+// 有設頭像照片就顯示照片，沒有就顯示字
+export function Avatar({ name, partner, size }) {
+  const { profile, partner: p } = useApp()
+  const person = partner ? p : profile
+  const path = person?.avatar_path
+  const [src, setSrc] = useState(null)
+  useEffect(() => {
+    let alive = true
+    setSrc(null)
+    if (path) signedUrl('avatars', path).then((u) => alive && setSrc(u))
+    return () => { alive = false }
+  }, [path])
+  const style = size ? { width: size, height: size, borderRadius: size / 2, fontSize: size * 0.42 } : undefined
+  return (
+    <span className={'avatar ' + (partner ? 'partner' : 'me')} style={style}>
+      {src ? <img src={src} alt="" /> : partner ? initialOf(name ?? person?.display_name) : '我'}
+    </span>
+  )
 }
 
 export function TopBar({ title, back, right }) {
