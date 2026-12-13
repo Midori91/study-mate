@@ -17,6 +17,7 @@ import Notifications from './pages/Notifications'
 import { UpdateBanner } from './lib/update'
 import ChangePassword from './pages/ChangePassword'
 import { DevBanner } from './lib/dev'
+import { WeeklyPopups } from './lib/popups'
 
 export default function App() {
   const [session, setSession] = useState(undefined)
@@ -49,6 +50,7 @@ export default function App() {
         <UpdateBanner />
         <DevBanner />
         <Gate>
+          {!recovery && <WeeklyPopups />}
           {recovery ? (
             <ChangePassword recovery onDone={() => { setRecovery(false); window.location.hash = '#/' }} />
           ) : (

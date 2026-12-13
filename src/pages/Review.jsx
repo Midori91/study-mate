@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useLive } from '../lib/live'
 import { useApp } from '../lib/app'
@@ -45,7 +46,9 @@ export default function Review() {
   const { user, partner, pair } = useApp()
   const t = today()
   const thisWeek = weekStart(t)
-  const [ws, setWs] = useState(thisWeek)
+  const location = useLocation()
+  const [ws, setWs] = useState(location.state?.week ?? thisWeek)
+  useEffect(() => { if (location.state?.week) setWs(location.state.week) }, [location.state?.week])
   const [stats, setStats] = useState(null)
   const [bet, setBet] = useState(null)
   const [mine, setMine] = useState(EMPTY)

@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useApp } from '../lib/app'
 import { currentSubscription, disablePush, enablePush, isIOS, isStandalone, pushSupported, sendTest } from '../lib/push'
 import { Toast, TopBar } from '../components/ui'
+import { SUNDAY_OFF_KEY } from '../lib/popups'
 
 const TOGGLES = [
   ['notify_poke', '👉 被戳的時候'],
@@ -21,6 +22,7 @@ export default function Notifications() {
   const [prefs, setPrefs] = useState(() => Object.fromEntries([...TOGGLES.map(([k]) => [k, profile?.[k] ?? true]), ['remind_hour', profile?.remind_hour ?? 22]]))
 
   useEffect(() => { currentSubscription().then((s) => setSubscribed(Boolean(s))) }, [])
+  const [sundayCard, setSundayCard] = useState(() => localStorage.getItem(SUNDAY_OFF_KEY) !== '1')
 
   const needsHomeScreen = isIOS() && !isStandalone()
   const supported = pushSupported()
@@ -95,6 +97,13 @@ export default function Notifications() {
               onChange={(e) => savePref('remind_hour', Number(e.target.value))}>
               {HOURS.map((h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
             </select>
+          </label>
+        </section>
+        <section className="card list">
+          <label className="list-row">
+            <span className="grow">📅 週日打開時跳出週回顧提醒小卡<br /><span className="muted small">只影響這支手機</span></span>
+            <input type="checkbox" className="switch" checked={sundayCard}
+              onChange={(e) => { setSundayCard(e.target.checked); if (e.target.checked) localStorage.removeItem(SUNDAY_OFF_KEY); else localStorage.setItem(SUNDAY_OFF_KEY, '1') }} />
           </label>
         </section>
       </main>
