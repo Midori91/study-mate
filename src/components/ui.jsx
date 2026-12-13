@@ -47,8 +47,16 @@ export function TabBar() {
   )
 }
 
+// 頭像字：去掉括號裡的字；中文名取最後一個字（阿哲→哲），英文名取第一個字母（Midori→M）
+export function initialOf(name) {
+  const clean = (name || '').replace(/[（(][^）)]*[）)]/g, '').trim()
+  const cjk = clean.match(/[\u3400-\u9fff]/g)
+  if (cjk) return cjk[cjk.length - 1]
+  return clean.charAt(0).toUpperCase() || '友'
+}
+
 export function Avatar({ name, partner }) {
-  return <span className={'avatar ' + (partner ? 'partner' : 'me')}>{partner ? (name || '友').slice(-1) : '我'}</span>
+  return <span className={'avatar ' + (partner ? 'partner' : 'me')}>{partner ? initialOf(name) : '我'}</span>
 }
 
 export function TopBar({ title, back, right }) {

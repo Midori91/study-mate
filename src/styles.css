@@ -142,7 +142,7 @@ input[type=range] { accent-color: var(--blue); padding: 0; border: 0; }
 
 /* 首頁小卡 */
 .home-cards { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 0 16px 4px; overflow-y: auto; touch-action: pan-y; }
-.home-card { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 250px; }
+.home-card { flex: 1 0 auto; display: flex; flex-direction: column; gap: 10px; min-height: 250px; }
 .home-card.clickable { cursor: pointer; }
 .home-card.invite { justify-content: center; align-items: center; text-align: center; border: 2px dashed #C9CDD8; box-shadow: none; gap: 6px; }
 .grow.empty, .empty.grow { flex: 1; }
@@ -267,7 +267,7 @@ h2.section-head { font-weight: 700; }
 .small-streak { margin-left: 0; padding: 2px 8px; font-size: 11px; }
 
 .home-cards { will-change: transform; user-select: none; -webkit-user-select: none; }
-.deck-inner { flex: 1; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.deck-inner { flex: 1 0 auto; display: flex; flex-direction: column; gap: 14px; padding-bottom: 4px; }
 .deck-inner > * { animation: cardIn .45s cubic-bezier(.2, .9, .3, 1.15) both; }
 .deck-inner > *:nth-child(2) { animation-delay: .08s; }
 @keyframes cardIn { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
@@ -322,7 +322,7 @@ h2.section-head { font-weight: 700; }
 .dev-btn { border: 1px solid #C99A1E; background: #FFF8E1; color: #5A3B00; border-radius: 14px; padding: 4px 10px; font-size: 12px; font-weight: 700; min-height: 30px; white-space: nowrap; }
 .dev-btn.danger { background: #B42318; border-color: #B42318; color: #fff; }
 .dev-err { color: #B42318; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-html.dev-mode #root { height: calc(100% - 40px - env(safe-area-inset-top, 0px)); margin-top: calc(40px + env(safe-area-inset-top, 0px)); }
+html.dev-mode body { box-sizing: border-box; padding-top: calc(40px + env(safe-area-inset-top, 0px)); }
 html.dev-mode .update-banner { top: calc(env(safe-area-inset-top, 0px) + 50px); }
 .version-tap { display: block; margin: 0 auto; background: none; border: 0; padding: 10px; }
 @media (max-width: 380px) { .dev-role { display: none; } }
