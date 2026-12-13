@@ -404,3 +404,15 @@ input, textarea, select { font-size: 16px !important; }
 /* 防止整頁上下回彈；卡片區自己捲到底時也不要帶動整頁 */
 html, body { overscroll-behavior: none; }
 .home-cards { overscroll-behavior: contain; }
+
+/* 首頁上方縮小：標題、日期列都改小，留更多空間給小卡 */
+.home .home-head { padding: 10px 18px 2px; align-items: center; }
+.home .home-head .muted.small { font-size: 12px; }
+.home .home-head h1 { font-size: 19px; margin: 0; }
+.home .countdown b { font-size: 18px; }
+.home .countdown span { font-size: 10px; }
+.home .day-nav { padding: 0 12px 6px; gap: 2px; }
+.home .day-nav .icon-btn.small { width: 32px; height: 32px; }
+.home .day-pill { padding: 3px 10px; font-size: 12px; }
+.home .day-nav .btn.link.small { min-height: 32px; font-size: 13px; }
+.home .streak { font-size: 11px; padding: 3px 8px; }
