@@ -416,3 +416,36 @@ html, body { overscroll-behavior: none; }
 .home .day-pill { padding: 3px 10px; font-size: 12px; }
 .home .day-nav .btn.link.small { min-height: 32px; font-size: 13px; }
 .home .streak { font-size: 11px; padding: 3px 8px; }
+
+/* ───── 首頁小卡精簡版：兩張卡盡量放進同一個畫面 ───── */
+.home-cards { padding-top: 2px; }
+.deck-inner { gap: 12px; }
+.home-card { min-height: 0; padding: 14px 16px; gap: 8px; }
+.home-card .card-head { min-height: 32px; }
+.home-card .summary-body { padding: 2px 0 0; gap: 14px; }
+.polaroid { padding: 5px 5px 14px; }
+.polaroid .photo.thumb { width: 84px; height: 100px; }
+.tape { width: 40px; height: 15px; top: -7px; }
+.polaroid-stack .thumb-count { bottom: 18px; }
+.summary-text { gap: 6px; }
+.note-block { padding: 5px 10px; }
+.note-block .label { font-size: 12px; }
+.note-block p { font-size: 14px; line-height: 1.45; -webkit-line-clamp: 2; }
+.home-card .card-foot { padding-top: 8px; }
+.home-card .reaction-pill { padding: 1px 8px; }
+.home-card .empty { padding: 10px; gap: 6px; }
+.home-card .empty .big-emoji { font-size: 30px; }
+.upload-card .upload-cta { padding: 12px; gap: 6px; }
+.upload-card .cta-icon { width: 52px; height: 52px; }
+.swipe-hint { padding: 2px 0 6px; }
+
+/* 還是放不下（畫面比較矮的手機）：再縮一次 */
+.deck-inner.tight .polaroid .photo.thumb { width: 66px; height: 78px; }
+.deck-inner.tight .note-block p { -webkit-line-clamp: 1; }
+.deck-inner.tight .home-card { padding: 12px 14px; gap: 6px; }
+.deck-inner.tight .home-card .card-head { min-height: 28px; }
+.deck-inner.tighter .polaroid .photo.thumb { width: 56px; height: 64px; }
+.deck-inner.tighter .note-block { padding: 3px 8px; }
+.deck-inner.tighter .note-block p { font-size: 13px; }
+.deck-inner.tighter .summary-text { gap: 4px; }
+.deck-inner.tighter .home-card .card-foot { padding-top: 6px; }

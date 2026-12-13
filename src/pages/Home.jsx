@@ -76,6 +76,24 @@ export default function Home() {
 
   // ───── 卡片跟著手指滑動，放開後整疊飛出去、新的一天從另一邊滑進來 ─────
   const deckRef = useRef(null)
+  // 兩張小卡放不下一個畫面時，自動換成更精簡的版本：'' → 'tight' → 'tighter'
+  const [fit, setFit] = useState('')
+  useEffect(() => { setFit('') }, [day, data])
+  useEffect(() => {
+    const el = deckRef.current
+    if (!el || !data) return
+    // 用排版高度來量（不受卡片進場動畫的位移影響）
+    const check = () => {
+      const inner = el.querySelector('.deck-inner')
+      if (!inner) return
+      const cs = getComputedStyle(el)
+      const room = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)
+      if (inner.offsetHeight > room + 2) setFit((f) => (f === '' ? 'tight' : f === 'tight' ? 'tighter' : f))
+    }
+    const id = requestAnimationFrame(check)
+    document.fonts?.ready.then(check)   // 字型載入後高度會變，再量一次
+    return () => cancelAnimationFrame(id)
+  }, [fit, data, day])
   const drag = useRef(null)
   const moved = useRef(false)
   const [offset, setOffset] = useState(0)
@@ -226,7 +244,7 @@ export default function Home() {
             <div className="card home-card skeleton" />
           </>
         ) : (
-          <div key={day} className="deck-inner">
+          <div key={day} className={'deck-inner' + (fit ? ' ' + fit : '')}>
             {/* 自己的卡 */}
             {data.mine ? (
               <CardSummary card={data.mine} who="me" title={(profile?.subjects ?? []).join('・') || '我的小卡'}
