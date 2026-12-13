@@ -6,9 +6,10 @@ import { addDays, isoDow, short, today, weekStart } from './dates'
 
 // 打開網站時跳出的小卡：
 // 1. 新的一週第一次打開 → 上週結算結果＋飲料賭約（每週一次）
-// 2. 週日打開、這週的週結算還沒送出 → 提醒小卡（可以勾「不再提醒」）
+// 2. 週日打開、這週的週結算還沒送出 → 提醒小卡（可以勾「這週不再提醒」；永久關掉在設定 → 通知）
 
-export const SUNDAY_OFF_KEY = 'popup:sunday-off'
+export const SUNDAY_OFF_KEY = 'popup:sunday-off'           // 設定裡永久關掉
+const weekOffKey = (uid, ws) => `popup:sunday-skip:${uid}:${ws}`   // 只有這週不再提醒
 const TREND = { up: '📈 進步', same: '➖ 差不多', down: '📉 退步' }
 
 export function WeeklyPopups() {
@@ -35,7 +36,7 @@ export function WeeklyPopups() {
 
       // 2. 週日提醒（同一次打開只跳一次）
       const sessionKey = `popup:sunday:${user.id}:${ws}`
-      if (isoDow(t) === 7 && localStorage.getItem(SUNDAY_OFF_KEY) !== '1' && !sessionStorage.getItem(sessionKey)) {
+      if (isoDow(t) === 7 && localStorage.getItem(SUNDAY_OFF_KEY) !== '1' && !localStorage.getItem(weekOffKey(user.id, ws)) && !sessionStorage.getItem(sessionKey)) {
         const { data } = await supabase.from('weekly_reviews').select('submitted_at')
           .eq('user_id', user.id).eq('week_start', ws).maybeSingle()
         sessionStorage.setItem(sessionKey, '1')
@@ -52,7 +53,8 @@ export function WeeklyPopups() {
   const go = (week) => { next(); nav('/review', { state: { week } }) }
 
   if (current.type === 'sunday') {
-    const close = () => { if (dontRemind) localStorage.setItem(SUNDAY_OFF_KEY, '1'); next() }
+    const skipWeek = () => { if (dontRemind) localStorage.setItem(weekOffKey(user.id, current.week), '1') }
+    const close = () => { skipWeek(); next() }
     return (
       <div className="cheer-backdrop" onClick={close} role="dialog" aria-label="週回顧提醒">
         <div className="cheer-card" onClick={(e) => e.stopPropagation()}>
@@ -60,9 +62,9 @@ export function WeeklyPopups() {
           <h2>今天是週日，來寫週回顧吧</h2>
           <p>花 5 分鐘回顧這週：哪裡進步、哪裡卡住、下週想怎麼調整。{partner ? `寫完就能看到 ${partner.display_name} 的。` : ''}</p>
           <label className="check-row remind-check">
-            <input type="checkbox" checked={dontRemind} onChange={(e) => setDontRemind(e.target.checked)} />不再提醒
+            <input type="checkbox" checked={dontRemind} onChange={(e) => setDontRemind(e.target.checked)} />這週不再提醒
           </label>
-          <button className="btn primary block" onClick={() => { if (dontRemind) localStorage.setItem(SUNDAY_OFF_KEY, '1'); go(current.week) }}>去寫週回顧</button>
+          <button className="btn primary block" onClick={() => { skipWeek(); go(current.week) }}>去寫週回顧</button>
           <button className="btn link block" onClick={close}>晚點再說</button>
         </div>
       </div>
