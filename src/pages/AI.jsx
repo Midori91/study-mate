@@ -46,6 +46,7 @@ export default function AI() {
   async function ask(questionText = text) {
     const q = questionText.trim()
     if (!q && !file) return
+    const keepFile = file   // 失敗時把文字和照片放回輸入框，按送出就能再問一次
     setBusy(true)
     try {
       let image_path = null
@@ -73,6 +74,9 @@ export default function AI() {
       loadThreads()
     } catch (e) {
       setToast(e.message)
+      setMessages((m) => m.filter((x) => x.id !== 'tmp'))
+      setText(q)
+      setFile(keepFile)
       loadMessages(threadId)
     }
     setBusy(false)

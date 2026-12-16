@@ -143,7 +143,7 @@ export function Segmented({ options, value, onChange }) {
 export function Toast({ message, onDone }) {
   useEffect(() => {
     if (!message) return
-    const t = setTimeout(onDone, 2600)
+    const t = setTimeout(onDone, Math.min(8000, Math.max(2600, message.length * 120)))   // 字多就顯示久一點
     return () => clearTimeout(t)
   }, [message, onDone])
   if (!message) return null

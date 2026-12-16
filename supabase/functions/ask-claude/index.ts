@@ -43,6 +43,20 @@ function toBase64(buf: ArrayBuffer): string {
   return btoa(bin);
 }
 
+// 把 Claude API 的錯誤翻成看得懂的中文
+const OWNER = Deno.env.get("AI_OWNER_NAME") ?? "";   // 選填：負責儲值的人，例如 Midori
+function friendlyError(status: number, err?: { type?: string; message?: string }) {
+  const msg = err?.message ?? "";
+  const who = OWNER ? `請通知 ${OWNER} ` : "請負責 API 的人";
+  if (/credit balance/i.test(msg)) return { error: `AI 額度用完了，${who}到 console.anthropic.com 儲值（這次不算次數）`, code: "credits" };
+  if (status === 401 || err?.type === "authentication_error") return { error: `AI 的金鑰無效，${who}檢查 Supabase 裡的 ANTHROPIC_API_KEY`, code: "auth" };
+  if (status === 403 || err?.type === "permission_error") return { error: `AI 帳號沒有權限使用這個模型，${who}檢查設定`, code: "permission" };
+  if (status === 429 || err?.type === "rate_limit_error") return { error: "AI 現在請求太多，等一分鐘再試（這次不算次數）", code: "rate_limit" };
+  if (status === 529 || err?.type === "overloaded_error") return { error: "Claude 目前忙線中，等一下再試（這次不算次數）", code: "overloaded" };
+  if (status === 413 || /too large|too long/i.test(msg)) return { error: "照片或對話太長了，開一個新對話再問（這次不算次數）", code: "too_large" };
+  return { error: `AI 暫時無法回覆（錯誤 ${status}），稍後再試（這次不算次數）`, code: "other" };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "只接受 POST" }, 405);
@@ -75,11 +89,12 @@ Deno.serve(async (req) => {
     if (!t || t.user_id !== user.id) return json({ error: "找不到這個對話" }, 404);
   }
 
-  // 4. 每日上限
-  const { data: used, error: usageErr } = await admin.rpc("bump_ai_usage", { p_user: user.id, p_limit: DAILY_LIMIT });
-  if (usageErr) return json({ error: "用量檢查失敗：" + usageErr.message }, 500);
-  if (used === null) return json({ error: `今天已經問了 ${DAILY_LIMIT} 次，明天再來吧` }, 429);
+  // 4. 每日上限：先檢查，等 Claude 成功回覆才算一次（失敗不扣次數）
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" }).format(new Date());
+  const { data: usage } = await admin.from("ai_usage").select("count").eq("user_id", user.id).eq("day", today).maybeSingle();
+  if ((usage?.count ?? 0) >= DAILY_LIMIT) return json({ error: `今天已經問了 ${DAILY_LIMIT} 次，明天再來吧` }, 429);
 
+  const newThread = !threadId;
   if (!threadId) {
     const { data: t, error } = await admin.from("ai_threads")
       .insert({ user_id: user.id, title: (text || "照片提問").slice(0, 40), subject: body.subject ?? null })
@@ -89,10 +104,16 @@ Deno.serve(async (req) => {
   }
 
   // 5. 存下這次提問，組出對話歷史
-  const { error: insErr } = await admin.from("ai_messages").insert({
+  const { data: question, error: insErr } = await admin.from("ai_messages").insert({
     thread_id: threadId, user_id: user.id, role: "user", content: text || "（請看照片）", image_path: imagePath,
-  });
+  }).select("id").single();
   if (insErr) return json({ error: insErr.message }, 500);
+
+  // Claude 沒有回覆時：把這次的提問收回（新對話整個刪掉），讓使用者可以直接再問一次
+  const undo = async () => {
+    if (newThread) await admin.from("ai_threads").delete().eq("id", threadId);
+    else await admin.from("ai_messages").delete().eq("id", question.id);
+  };
 
   const { data: history } = await admin.from("ai_messages")
     .select("role,content,image_path,created_at")
@@ -125,7 +146,10 @@ Deno.serve(async (req) => {
   while (messages.length && (messages[0] as { role: string }).role !== "user") messages.shift();
 
   // 6. 呼叫 Claude
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
+  let res: Response;
+  let data: { content?: { type: string; text?: string }[]; error?: { type?: string; message?: string } };
+  try {
+    res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
       "x-api-key": apiKey,
@@ -138,22 +162,31 @@ Deno.serve(async (req) => {
       system: SYSTEM_PROMPT + (body.subject ? `\n這題的科目是：${body.subject}` : ""),
       messages,
     }),
-  });
-  const data = await res.json();
+    });
+    data = await res.json();
+  } catch (e) {
+    console.error("Claude API unreachable", e);
+    await undo();
+    return json({ error: "連不上 AI，請檢查網路後再試一次（這次不算次數）", code: "network" }, 502);
+  }
   if (!res.ok) {
-    console.error("Claude API error", data);
-    return json({ error: "Claude 回覆失敗：" + (data?.error?.message ?? res.status) }, 502);
+    console.error("Claude API error", res.status, data);
+    await undo();
+    return json(friendlyError(res.status, data?.error), 502);
   }
   const reply = (data.content ?? [])
     .filter((b: { type: string }) => b.type === "text")
-    .map((b: { text: string }) => b.text)
+    .map((b) => b.text ?? "")
     .join("\n")
     .trim() || "（沒有回覆內容）";
+
+  // 成功才算一次
+  const { data: used } = await admin.rpc("bump_ai_usage", { p_user: user.id, p_limit: DAILY_LIMIT });
 
   const { data: saved } = await admin.from("ai_messages")
     .insert({ thread_id: threadId, user_id: user.id, role: "assistant", content: reply })
     .select("id,created_at").single();
   await admin.from("ai_threads").update({ updated_at: new Date().toISOString() }).eq("id", threadId);
 
-  return json({ thread_id: threadId, reply, message_id: saved?.id, remaining: DAILY_LIMIT - (used as number) });
+  return json({ thread_id: threadId, reply, message_id: saved?.id, remaining: DAILY_LIMIT - ((used as number | null) ?? DAILY_LIMIT) });
 });
