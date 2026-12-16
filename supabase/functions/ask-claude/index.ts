@@ -13,6 +13,9 @@ const MODEL = Deno.env.get("CLAUDE_MODEL") ?? "claude-sonnet-5-5";
 const DAILY_LIMIT = Number(Deno.env.get("AI_DAILY_LIMIT") ?? "30");
 const MAX_HISTORY = 20;     // 帶給 Claude 的最近訊息數
 const MAX_IMAGES = 3;       // 帶給 Claude 的最近照片數
+// Sonnet 5.5 會先「思考」再回答，思考也算在 max_tokens 裡，所以上限要留夠（只收實際用到的）
+const MAX_TOKENS = Number(Deno.env.get("AI_MAX_TOKENS") ?? "16000");
+const EFFORT = Deno.env.get("AI_EFFORT") ?? "medium";   // low / medium / high：越高想越久、越貴
 
 const SYSTEM_PROMPT = `你是一位台灣國家考試的家教，學生正在準備國考（高普考、特考或專技考試）。
 請用繁體中文（台灣用語）回答。
@@ -147,7 +150,7 @@ Deno.serve(async (req) => {
 
   // 6. 呼叫 Claude
   let res: Response;
-  let data: { content?: { type: string; text?: string }[]; error?: { type?: string; message?: string } };
+  let data: { content?: { type: string; text?: string }[]; stop_reason?: string; error?: { type?: string; message?: string } };
   try {
     res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -158,7 +161,8 @@ Deno.serve(async (req) => {
     },
     body: JSON.stringify({
       model: MODEL,
-      max_tokens: 2000,
+      max_tokens: MAX_TOKENS,
+      output_config: { effort: EFFORT },
       system: SYSTEM_PROMPT + (body.subject ? `\n這題的科目是：${body.subject}` : ""),
       messages,
     }),
@@ -178,7 +182,18 @@ Deno.serve(async (req) => {
     .filter((b: { type: string }) => b.type === "text")
     .map((b) => b.text ?? "")
     .join("\n")
-    .trim() || "（沒有回覆內容）";
+    .trim();
+  // 只有思考、沒有寫出答案（例如思考把長度上限用完）→ 當成失敗，不扣次數
+  if (!reply) {
+    console.error("Claude returned no text", data.stop_reason, (data.content ?? []).map((b) => b.type));
+    await undo();
+    return json({
+      error: data.stop_reason === "max_tokens"
+        ? "這題 AI 想太久還沒寫完，再送一次試試（這次不算次數）"
+        : "AI 這次沒有給出回答，再送一次試試（這次不算次數）",
+      code: "empty",
+    }, 502);
+  }
 
   // 成功才算一次
   const { data: used } = await admin.rpc("bump_ai_usage", { p_user: user.id, p_limit: DAILY_LIMIT });
