@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useLive } from '../lib/live'
 import { useApp } from '../lib/app'
@@ -27,7 +27,11 @@ export default function Home() {
   const location = useLocation()
   const cheer = location.state?.cheer ?? null
   const t = today()
-  const [day, setDay] = useState(t)
+  // 看的是哪一天記在網址上（#/?day=2026-12-18），點進小卡再返回時就會停在那天
+  const [params, setParams] = useSearchParams()
+  const paramDay = params.get('day')
+  const day = paramDay && /^\d{4}-\d{2}-\d{2}$/.test(paramDay) && paramDay < t ? paramDay : t
+  const setDay = useCallback((d) => setParams(d >= t ? {} : { day: d }, { replace: true }), [setParams, t])
   const [data, setData] = useState(null)
   const [toast, setToast] = useState('')
 

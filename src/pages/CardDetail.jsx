@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useLive } from '../lib/live'
 import { useApp } from '../lib/app'
@@ -11,6 +11,7 @@ import { notifyPartner } from '../lib/push'
 export default function CardDetail() {
   const { id } = useParams()
   const { user, partner } = useApp()
+  const nav = useNavigate()
   const [card, setCard] = useState(null)
   const [comments, setComments] = useState([])
   const [reactions, setReactions] = useState([])
@@ -59,16 +60,19 @@ export default function CardDetail() {
     load()
   }
 
-  if (missing) return <div className="screen"><TopBar title="小卡" back="/" /><div className="empty">找不到這張小卡</div></div>
-  if (!card) return <div className="screen"><TopBar title="小卡" back="/" /><div className="empty">載入中…</div></div>
+  const backHome = () => (window.history.state?.idx > 0 ? nav(-1) : nav('/', { replace: true }))
+  if (missing) return <div className="screen"><TopBar title="小卡" back={backHome} /><div className="empty">找不到這張小卡</div></div>
+  if (!card) return <div className="screen"><TopBar title="小卡" back={backHome} /><div className="empty">載入中…</div></div>
 
+  // 返回：從首頁點進來就回上一頁（停在原本那天）；從通知直接打開的話，回到這張卡那天的首頁
+  const goBack = () => (window.history.state?.idx > 0 ? nav(-1) : nav(`/?day=${card.day}`, { replace: true }))
   const isMine = card.user_id === user.id
   const owner = isMine ? '我' : partner?.display_name ?? '夥伴'
   const nameOf = (uid) => (uid === user.id ? '我' : partner?.display_name ?? '夥伴')
 
   return (
     <div className="screen">
-      <TopBar title={`${isMine ? '我' : owner}的小卡・${short(card.day)}`} back="/" />
+      <TopBar title={`${isMine ? '我' : owner}的小卡・${short(card.day)}`} back={goBack} />
       <main className="scroll pad stack">
         {card.photo_paths?.length > 0 && (
           <div className="stack-sm">

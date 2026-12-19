@@ -81,7 +81,7 @@ export function TopBar({ title, back, right }) {
   return (
     <header className="topbar">
       {back !== false ? (
-        <button className="icon-btn" aria-label="返回" onClick={() => (typeof back === 'string' ? nav(back) : nav(-1))}>
+        <button className="icon-btn" aria-label="返回" onClick={() => (typeof back === 'function' ? back() : typeof back === 'string' ? nav(back) : nav(-1))}>
           <Icon name="back" />
         </button>
       ) : <span style={{ width: 44 }} />}
