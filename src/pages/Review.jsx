@@ -69,7 +69,8 @@ export default function Review() {
     const ids = [user.id, partner?.id].filter(Boolean)
     const statFor = async (uid, w, u) => (await supabase.rpc('week_stats', { p_user: uid, p_week: w, p_until: u })).data?.[0] ?? null
     const s = {}
-    for (const uid of ids) s[uid] = { now: await statFor(uid, ws, until), prev: await statFor(uid, prev, null) }
+    const { data: off } = await supabase.from('leaves').select('user_id,day').in('user_id', ids).gte('day', ws).lte('day', addDays(ws, 6))
+    for (const uid of ids) s[uid] = { now: await statFor(uid, ws, until), prev: await statFor(uid, prev, null), leave: (off ?? []).filter((l) => l.user_id === uid).length }
     setStats(s)
 
     const { data: reviews } = await supabase.from('weekly_reviews').select('*').in('user_id', ids).eq('week_start', ws)
@@ -94,7 +95,7 @@ export default function Review() {
   }, [ws, thisWeek, t, user.id, partner?.id, pair])
 
   useEffect(() => { load() }, [load])
-  useLive(['weekly_reviews', 'review_replies', 'bet_results', 'bet_settings', 'cards'], () => load(true), [load])
+  useLive(['weekly_reviews', 'review_replies', 'bet_results', 'bet_settings', 'cards', 'leaves'], () => load(true), [load])
 
   async function saveReview(submit) {
     const row = { user_id: user.id, week_start: ws, ...mine }
@@ -260,7 +261,7 @@ function StatCard({ name, partner, s }) {
       <div className="big">{rate == null ? '—' : Math.round(rate) + '%'}</div>
       <div className="muted small">目標達成率{diff != null ? `・比上週 ${diff >= 0 ? '+' : ''}${diff}%` : ''}</div>
       <div className="bar"><i className={partner ? 'orange' : ''} style={{ width: Math.min(rate ?? 0, 100) + '%' }} /></div>
-      <div className="muted small">分享 {s?.now?.share_days ?? 0}/7 天</div>
+      <div className="muted small">分享 {s?.now?.share_days ?? 0}/{7 - (s?.leave ?? 0)} 天{s?.leave ? `・請假 ${s.leave} 天` : ''}</div>
     </div>
   )
 }

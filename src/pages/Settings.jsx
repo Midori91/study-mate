@@ -78,6 +78,8 @@ export default function Settings() {
           <div className="card list">
             <Link to="/settings/profile" className="list-row"><span className="grow">個人資料、考試日期與科目</span>
               <span className="muted small">{profile?.exam_date ?? '未設定'}</span></Link>
+            <Link to="/settings/leave" className="list-row"><span className="grow">🌴 請假</span>
+              <span className="muted small">每月最多 3 天</span></Link>
             <Link to="/settings/notifications" className="list-row"><span className="grow">通知</span>
               <span className="muted small">{profile?.notify_daily === false ? '每晚提醒已關閉' : `每晚 ${String(profile?.remind_hour ?? 22).padStart(2, '0')}:00 提醒`}</span></Link>
             <Link to="/settings/partner" className="list-row"><span className="grow">讀書夥伴</span>

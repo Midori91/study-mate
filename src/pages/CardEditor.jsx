@@ -95,8 +95,11 @@ export default function CardEditor() {
       // 第一次發布今天的小卡 → 回首頁時跳出鼓勵卡片
       let cheer = null
       if (!card) {
-        const { data: recent } = await supabase.from('cards').select('day').eq('user_id', user.id).gte('day', addDays(day, -120))
-        cheer = cardCheer({ streak: streakOf((recent ?? []).map((r) => r.day), day), hardTags: form.hard_tags })
+        const [{ data: recent }, { data: off }] = await Promise.all([
+          supabase.from('cards').select('day').eq('user_id', user.id).gte('day', addDays(day, -120)),
+          supabase.from('leaves').select('day').eq('user_id', user.id).gte('day', addDays(day, -120)),
+        ])
+        cheer = cardCheer({ streak: streakOf((recent ?? []).map((r) => r.day), day, (off ?? []).map((r) => r.day)), hardTags: form.hard_tags })
       }
       nav('/', { replace: true, state: cheer ? { cheer } : null })
     } catch (e) {

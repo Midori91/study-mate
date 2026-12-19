@@ -443,3 +443,15 @@ html, body { overscroll-behavior: none; }
 .deck-inner.sized > .home-card { min-height: var(--card-h); }
 .deck-inner.sized .polaroid .photo.thumb { width: var(--thumb-w); height: var(--thumb-h); }
 .deck-inner.sized .note-block p { -webkit-line-clamp: var(--lines); }
+
+/* 請假 */
+.leave-btn { border: 0; cursor: pointer; background: #E6F3EC; color: #2E6B4A; font: inherit; font-size: 12px; }
+.leave-card { background: linear-gradient(160deg, #F4FBF6, #fff 60%); }
+.leave-card .leave-title { color: var(--ink, #1E2230); font-size: 15px; }
+.leave-card .leave-note { font-size: 13px; color: var(--ink, #1E2230); max-width: 90%; overflow-wrap: anywhere; }
+.leave-sheet .leave-when { align-items: flex-start; flex-wrap: wrap; }
+.leave-sheet .leave-when input[type=date] { width: 100%; min-width: 0; }
+.leave-sheet .leave-range { color: #2E6B4A; background: #EEF8F1; padding: 6px 10px; border-radius: 10px; }
+.leave-list .list-row { gap: 10px; }
+.leave-list .when { min-width: 86px; font-weight: 600; }
+.bar i.green-bar { background: #3E9A68; }

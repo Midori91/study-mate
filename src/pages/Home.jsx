@@ -8,6 +8,7 @@ import { REACTIONS, tagLabel } from '../lib/moods'
 import { Avatar, Icon, Photo, TabBar, Toast } from '../components/ui'
 import { notifyPartner } from '../lib/push'
 import { CheerCard, streakOf } from '../lib/cheer'
+import { LeaveSheet, canChange, reasonText } from '../lib/leave'
 
 const SWIPE_DISTANCE = 80   // 滑超過這個距離就換一天
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -34,18 +35,20 @@ export default function Home() {
   const setDay = useCallback((d) => setParams(d >= t ? {} : { day: d }, { replace: true }), [setParams, t])
   const [data, setData] = useState(null)
   const [toast, setToast] = useState('')
+  const [leaveFor, setLeaveFor] = useState(null)   // 要請假的日期（打開請假視窗）
 
   // silent：即時更新時不要閃骨架畫面
   const load = useCallback(async (silent) => {
     if (!silent) setData(null)
     const ids = [user.id, partner?.id].filter(Boolean)
     const ws = weekStart(day)
-    const [{ data: cards }, { data: goals }, { data: logs }, { data: recent }, { data: pokes }] = await Promise.all([
+    const [{ data: cards }, { data: goals }, { data: logs }, { data: recent }, { data: pokes }, { data: leaves }] = await Promise.all([
       supabase.from('cards').select('*').in('user_id', ids).eq('day', day),
       supabase.from('goals').select('*').eq('user_id', user.id).eq('period', 'daily').eq('archived', false),
       supabase.from('goal_logs').select('*').eq('user_id', user.id).eq('day', day),
       supabase.from('cards').select('user_id,day').in('user_id', ids).gte('day', addDays(t, -90)),
       supabase.from('pokes').select('*').eq('to_user', user.id).order('created_at', { ascending: false }).limit(1),
+      supabase.from('leaves').select('user_id,day,reason,note').in('user_id', ids).gte('day', addDays(t, -90)),
     ])
     const cardIds = (cards ?? []).map((c) => c.id)
     const [{ data: comments }, { data: reactions }] = cardIds.length
@@ -60,6 +63,8 @@ export default function Home() {
       return l && (g.kind === 'check' ? l.done : Number(l.amount) >= Number(g.target || 0))
     }).length
     const daysOf = (uid) => (recent ?? []).filter((c) => c.user_id === uid).map((c) => c.day)
+    const leavesOf = (uid) => (leaves ?? []).filter((l) => l.user_id === uid).map((l) => l.day)
+    const leaveOn = (uid) => (leaves ?? []).find((l) => l.user_id === uid && l.day === day) ?? null
     const lastPoke = pokes?.[0]
     setData({
       day,
@@ -69,14 +74,23 @@ export default function Home() {
       reactions: reactions ?? [],
       goals: dayGoals.length ? { done: doneCount, total: dayGoals.length } : null,
       weekMine: daysOf(user.id).filter((d) => d >= ws && d <= addDays(ws, 6)).length,
-      streakMine: streakOf(daysOf(user.id), t),
-      streakTheirs: partner ? streakOf(daysOf(partner.id), t) : 0,
+      weekLeave: leavesOf(user.id).filter((d) => d >= ws && d <= addDays(ws, 6)).length,
+      streakMine: streakOf(daysOf(user.id), t, leavesOf(user.id)),
+      streakTheirs: partner ? streakOf(daysOf(partner.id), t, leavesOf(partner.id)) : 0,
+      leaveMine: leaveOn(user.id),
+      leaveTheirs: partner ? leaveOn(partner.id) : null,
       poked: lastPoke && new Date(lastPoke.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' }) === t,
     })
   }, [day, user.id, partner?.id, t])
 
   useEffect(() => { load() }, [load])
-  useLive(['cards', 'comments', 'reactions', 'pokes'], () => load(true), [load])
+  useLive(['cards', 'comments', 'reactions', 'pokes', 'leaves'], () => load(true), [load])
+
+  async function cancelLeave() {
+    const { error } = await supabase.rpc('cancel_leave', { p_day: day })
+    if (error) setToast(error.message)
+    else { setToast('已取消請假'); load(true) }
+  }
 
   // ───── 卡片跟著手指滑動，放開後整疊飛出去、新的一天從另一邊滑進來 ─────
   const deckRef = useRef(null)
@@ -245,7 +259,7 @@ export default function Home() {
         {ready && data.streakMine > 0 && <span className="streak">🔥 連續 {data.streakMine} 天</span>}
       </div>
 
-      {isToday && ready && data.poked && !data.mine && (
+      {isToday && ready && data.poked && !data.mine && !data.leaveMine && (
         <div className="banner">👉 {partner?.display_name} 戳了你一下：今天的小卡還沒上傳喔</div>
       )}
 
@@ -264,6 +278,8 @@ export default function Home() {
               <CardSummary card={data.mine} who="me" title={(profile?.subjects ?? []).join('・') || '我的小卡'}
                 comments={data.comments} reactions={data.reactions} userId={user.id} canEdit={isToday}
                 onOpen={() => nav('/card/' + data.mine.id)} />
+            ) : data.leaveMine ? (
+              <LeaveCard leave={data.leaveMine} onCancel={canChange(day) ? cancelLeave : null} />
             ) : isToday ? (
               <section className="card home-card me upload-card">
                 <div className="card-head">
@@ -277,13 +293,17 @@ export default function Home() {
                 </Link>
                 <div className="chips static">
                   {data.goals && <span className="pill blue">🎯 今日目標 {data.goals.done}/{data.goals.total}</span>}
-                  <span className="pill blue">📅 本週 {data.weekMine}/7 天</span>
+                  <span className="pill blue">📅 本週 {data.weekMine}/{7 - data.weekLeave} 天</span>
+                  <button type="button" className="pill leave-btn" onClick={() => setLeaveFor(t)}>🌴 今天請假</button>
                 </div>
               </section>
             ) : (
               <section className="card home-card me">
                 <div className="card-head"><div className="who"><Avatar /><b>我</b></div></div>
-                <div className="empty grow"><span className="big-emoji">🌙</span>這天休息了</div>
+                <div className="empty grow">
+                  <span className="big-emoji">🌙</span>這天休息了
+                  {canChange(day) && <button className="btn ghost small" onClick={() => setLeaveFor(day)}>🌴 補請假</button>}
+                </div>
               </section>
             )}
 
@@ -299,6 +319,8 @@ export default function Home() {
                 title={`${partner.display_name}｜${(partner.subjects ?? []).join('・')}`} streak={data.streakTheirs}
                 comments={data.comments} reactions={data.reactions} userId={user.id}
                 onOpen={() => nav('/card/' + data.theirs.id)} />
+            ) : data.leaveTheirs ? (
+              <LeaveCard leave={data.leaveTheirs} partner={partner} />
             ) : (
               <section className="card home-card partner">
                 <div className="card-head">
@@ -320,8 +342,29 @@ export default function Home() {
       <p className="swipe-hint muted small">← 往右滑看前一天</p>
       <Toast message={toast} onDone={() => setToast('')} />
       <CheerCard cheer={cheer} onClose={() => nav('/', { replace: true, state: null })} />
+      {leaveFor && <LeaveSheet initialDay={leaveFor} onClose={() => setLeaveFor(null)}
+        onDone={(ds) => { setLeaveFor(null); setToast(ds.length > 1 ? `已請假 ${ds.length} 天，夥伴會收到通知` : '已請假，夥伴會收到通知'); load(true) }} />}
       <TabBar />
     </div>
+  )
+}
+
+// 請假中的卡片
+function LeaveCard({ leave, partner, onCancel }) {
+  return (
+    <section className={'card home-card leave-card ' + (partner ? 'partner' : 'me')}>
+      <div className="card-head">
+        <div className="who">{partner ? <><Avatar partner name={partner.display_name} /><b>{partner.display_name}</b></> : <><Avatar /><b>我</b></>}</div>
+        <span className="pill green">🌴 請假</span>
+      </div>
+      <div className="empty grow">
+        <span className="big-emoji">{reasonText(leave.reason).split(' ')[0]}</span>
+        <b className="leave-title">{partner ? `${partner.display_name} 請假・` : '請假・'}{reasonText(leave.reason).split(' ').slice(1).join(' ')}</b>
+        {leave.note && <span className="leave-note">「{leave.note}」</span>}
+        <span className="muted small">這天不列入目標和分享天數</span>
+        {onCancel && <button className="btn link small" onClick={onCancel}>取消請假</button>}
+      </div>
+    </section>
   )
 }
 

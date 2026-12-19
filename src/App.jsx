@@ -16,6 +16,7 @@ import Partner from './pages/Partner'
 import Notifications from './pages/Notifications'
 import { UpdateBanner } from './lib/update'
 import ChangePassword from './pages/ChangePassword'
+import Leave from './pages/Leave'
 import { DevBanner } from './lib/dev'
 import { WeeklyPopups } from './lib/popups'
 
@@ -67,6 +68,7 @@ export default function App() {
             <Route path="/settings/partner" element={<Partner />} />
             <Route path="/settings/notifications" element={<Notifications />} />
             <Route path="/settings/password" element={<ChangePassword />} />
+            <Route path="/settings/leave" element={<Leave />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           )}

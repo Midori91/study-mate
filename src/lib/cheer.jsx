@@ -2,12 +2,13 @@ import { addDays } from './dates'
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
 
-// 連續上傳天數：今天還沒傳就從昨天開始算
-export function streakOf(days, t) {
+// 連續上傳天數：今天還沒傳就從昨天開始算；請假的日子跳過（不中斷、也不多算）
+export function streakOf(days, t, leaves = []) {
   const set = new Set(days)
-  let d = set.has(t) ? t : addDays(t, -1)
+  const off = new Set(leaves)
+  let d = set.has(t) || off.has(t) ? t : addDays(t, -1)
   let n = 0
-  while (set.has(d)) { n++; d = addDays(d, -1) }
+  while (set.has(d) || off.has(d)) { if (set.has(d)) n++; d = addDays(d, -1) }
   return n
 }
 

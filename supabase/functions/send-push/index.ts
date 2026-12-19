@@ -13,6 +13,7 @@
 //   { type: "event", kind: "comment", card_id }     → 留言
 //   { type: "event", kind: "reaction", card_id, reaction }
 //   { type: "event", kind: "review" }               → 送出週結算
+//   { type: "event", kind: "leave", day, count }    → 請假（通知夥伴）
 //   { type: "event", kind: "test" }                 → 傳一則測試通知給自己
 //   { type: "cron" }（header x-cron-secret）       → 每小時排程
 
@@ -95,6 +96,10 @@ async function profile(admin: SupabaseClient, id: string): Promise<Profile | nul
   return data;
 }
 
+const LEAVE_REASON: Record<string, string> = {
+  sick: "🤒 生病", work: "💼 加班", family: "🏠 家裡有事", trip: "✈️ 出遊", rest: "😴 休息日", other: "📝 其他",
+};
+
 // ───── 使用者觸發的事件 ─────
 async function handleEvent(admin: SupabaseClient, userId: string, body: Record<string, string>) {
   const me = await profile(admin, userId);
@@ -146,6 +151,26 @@ async function handleEvent(admin: SupabaseClient, userId: string, body: Record<s
     }
   }
 
+  if (body.kind === "leave" && body.day) {
+    // 剛剛請的假（從 body.day 開始），從資料庫讀，不相信前端傳來的原因
+    const { data: rows } = await admin.from("leaves").select("day,reason,note").eq("user_id", userId)
+      .gte("day", body.day).order("day").limit(Math.min(Number(body.count) || 1, 3));
+    if (rows?.length) {
+      const { date } = taipeiNow();
+      const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+      const first = rows[0], last = rows[rows.length - 1];
+      const when = first.day === date ? "今天" : first.day === addDays(date, 1) ? "明天" : first.day === addDays(date, -1) ? "昨天" : md(first.day);
+      const range = rows.length > 1 ? `${when}起 ${rows.length} 天（到 ${md(last.day)}）` : when;
+      const r = LEAVE_REASON[first.reason] ?? "🌴 請假";
+      msg = {
+        title: `🌴 ${myName} ${range}請假`,
+        body: `${r}${first.note ? `：${String(first.note).slice(0, 60)}` : ""}`,
+        url: first.day < date ? `./#/?day=${first.day}` : "./#/",
+        tag: `leave-${first.day}`,
+      };
+    }
+  }
+
   if (body.kind === "review" && partner.notify_weekly) {
     msg = { title: `📅 ${myName} 送出這週的週結算了`, body: "你也寫完就能看到彼此的回顧", url: "./#/review", tag: "review" };
   }
@@ -163,11 +188,13 @@ async function handleCron(admin: SupabaseClient) {
   const { data: people } = await admin.from("profiles").select("*");
   const { data: todayCards } = await admin.from("cards").select("user_id").eq("day", date);
   const uploaded = new Set((todayCards ?? []).map((c) => c.user_id));
+  const { data: todayLeaves } = await admin.from("leaves").select("user_id").eq("day", date);
+  const onLeave = new Set((todayLeaves ?? []).map((l) => l.user_id));
   const nameOf = (id: string) => people?.find((p) => p.id === id)?.display_name ?? "夥伴";
 
   // 1. 每晚提醒：到了自己設定的時間、今天還沒上傳
   for (const p of (people ?? []) as Profile[]) {
-    if (!p.notify_daily || p.remind_hour !== hour || uploaded.has(p.id)) continue;
+    if (!p.notify_daily || p.remind_hour !== hour || uploaded.has(p.id) || onLeave.has(p.id)) continue;  // 請假的人不提醒
     const partnerId = await partnerOf(admin, p.id);
     const partnerDone = partnerId && uploaded.has(partnerId);
     await sendTo(admin, p.id, {
